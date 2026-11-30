@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useUser } from "@/components/UserProvider";
 import { COMMISSION, TELEGRAM_ADMIN, telegramLink } from "@/lib/uzdrop";
 import Icon, { GameIcon } from "@/components/Icon";
+import PageHero, { EmptyState } from "@/components/PageHero";
 
 function Sell() {
   const params = useSearchParams();
@@ -30,8 +31,10 @@ function Sell() {
 
   return (
     <div className="wrap py-6 max-w-3xl">
-      <h1 className="h-title mb-1">Akkauntni sotish</h1>
-      <p className="text-muted text-sm mb-5">Sotish Telegram orqali — admin akkauntni tekshiradi va o&apos;zi saytga joylaydi.</p>
+      <div className="mb-5">
+        <PageHero pose="sell" tag="Sotish" title={<>Akkauntingizni <span className="text-accent">olmosga</span> aylantiring</>}
+          text={<>Sotish Telegram orqali — admin akkauntni tekshiradi va o&apos;zi saytga joylaydi.</>} />
+      </div>
 
       <div className="grid sm:grid-cols-2 gap-3 mb-6">
         {[

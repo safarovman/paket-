@@ -14,7 +14,7 @@ type Slide = {
   text: string;
   cta: { label: string; href: string };
   cta2?: { label: string; href: string };
-  pose: "desk" | "point-right" | "point-left" | "wave" | "think";
+  pose: "desk" | "point-right" | "point-left" | "wave" | "think" | "auction" | "sell" | "wallet";
   bg: string;      // fon gradienti
   glow: string;    // avatar ortidagi yorug'lik rangi
   badge?: string;  // avatar yonidagi "shisha" yorliq
@@ -37,7 +37,7 @@ const SLIDES: Slide[] = [
     title: <>O&apos;z narxingizni <span className="text-accent">taklif qiling</span></>,
     text: "Noyob akkauntlar auksionda. Eng yuqori taklif bergan oladi — oxirgi daqiqada vaqt uzayadi.",
     cta: { label: "Auksionga o'tish", href: "/auction" },
-    pose: "point-right",
+    pose: "auction",
     bg: "from-[#4A2A05] via-[#22140A] to-[#0B0606]",
     glow: "rgba(255,200,61,.5)",
     badge: "Jonli",
@@ -47,7 +47,7 @@ const SLIDES: Slide[] = [
     title: <>Akkauntingizni <span className="text-accent">olmosga</span> aylantiring</>,
     text: "Adminga Telegramda yozing — akkauntni tekshirib, rasmlari bilan saytga joylaydi. Sotilganda olmoslar balansingizda.",
     cta: { label: "Qanday sotiladi?", href: "/sell" },
-    pose: "wave",
+    pose: "sell",
     bg: "from-[#3D0A1E] via-[#1F0A12] to-[#0B0606]",
     glow: "rgba(255,107,107,.5)",
     badge: "Tez",
@@ -67,7 +67,7 @@ const SLIDES: Slide[] = [
 const ok = new Map<string, boolean>();
 
 function MascotImg({ pose, className }: { pose: Slide["pose"]; className: string }) {
-  const src = `/mascot/${pose}.png`;
+  const src = `/mascot/${pose}.webp`;
   const [show, setShow] = useState(ok.get(src) !== false);
   if (!show) return null;
   return (

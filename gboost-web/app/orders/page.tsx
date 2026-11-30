@@ -8,6 +8,7 @@ import GameFrame from "@/components/GameFrame";
 import CodeCard from "@/components/CodeCard";
 import LoginCta from "@/components/profile/LoginCta";
 import Icon, { GameIcon } from "@/components/Icon";
+import PageHero, { EmptyState } from "@/components/PageHero";
 
 const GRACE_MS = 5 * 60 * 1000; // bekor qilish muddati (20_orders.sql bilan bir xil)
 
@@ -124,20 +125,17 @@ export default function OrdersPage() {
 
   return (
     <div className="wrap py-8 max-w-4xl animate-fade-in">
-      <h1 className="h-title"><Icon name="inbox" className="w-6 h-6 text-accent mr-2" />Arizalarim</h1>
-      <p className="text-muted text-sm mt-1">
-        Sotib olingan akkaunt avval ariza bo&apos;ladi: 5 daqiqa ichida bekor qilishingiz mumkin, keyin admin tasdiqlaydi va maxfiy kod chiqadi.
-      </p>
+      <PageHero pose="orders" tag="Arizalar" title={<>Mening <span className="text-accent">arizalarim</span></>}
+        text={<>Xarid avval ariza bo&apos;ladi: 5 daqiqa ichida bekor qilish mumkin, keyin admin tasdiqlaydi va maxfiy kod chiqadi.</>} />
 
       {msg && <div className={`mt-4 rounded-xl px-4 py-3 text-sm font-bold ${msg.ok ? "bg-win/15 text-win" : "bg-lose/15 text-lose"}`}>{msg.t}</div>}
 
       {list === null ? (
         <div className="panel p-10 text-center text-muted mt-6">Yuklanmoqda…</div>
       ) : list.length === 0 ? (
-        <div className="panel p-10 text-center mt-6">
-          <p className="text-muted mb-4">Hali arizalar yo&apos;q.</p>
+        <div className="mt-6"><EmptyState text="Hali arizalar yo'q.">
           <Link href="/market" className="btn-accent gap-2"><Icon name="cart" />Akkauntlarni ko&apos;rish</Link>
-        </div>
+        </EmptyState></div>
       ) : (
         <>
           <h2 className="font-black uppercase text-sm mt-6 mb-3">Faol arizalar ({active.length})</h2>

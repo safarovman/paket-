@@ -7,6 +7,7 @@ import CodeCard from "@/components/CodeCard";
 import AuctionCard from "@/components/auction/AuctionCard";
 import type { AuctionItem } from "@/components/auction/types";
 import Icon from "@/components/Icon";
+import PageHero, { EmptyState } from "@/components/PageHero";
 
 export default function AuctionPage() {
   const { user } = useUser();
@@ -54,13 +55,8 @@ export default function AuctionPage() {
 
   return (
     <div className="wrap py-6 space-y-8">
-      <div>
-        <h1 className="h-title"><Icon name="gavel" className="w-6 h-6 text-accent mr-2" />Akkaunt auksioni</h1>
-        <p className="text-muted text-sm mt-1">
-          Eng yuqori taklif bergan yutadi. Taklif summasi balansdan darhol yechiladi — taklifingiz oshib ketilsa, olmoslar to&apos;liq qaytariladi.
-          Oxirgi 2 daqiqada taklif tushsa, auksion 2 daqiqaga uzayadi.
-        </p>
-      </div>
+      <PageHero pose="auction" tone="gold" tag="Jonli auksion" title={<>Akkaunt <span className="text-accent">auksioni</span></>}
+        text={<>Eng yuqori taklif bergan yutadi. Taklif oshib ketilsa, olmoslar to&apos;liq qaytariladi. Oxirgi 2 daqiqada taklif tushsa, auksion 2 daqiqaga uzayadi.</>} />
 
       {myWins.length > 0 && (
         <section className="space-y-3">
@@ -81,7 +77,7 @@ export default function AuctionPage() {
         {live === null ? (
           <div className="panel h-48 animate-pulse" />
         ) : live.length === 0 ? (
-          <div className="panel p-10 text-center text-muted">Hozircha faol auksion yo&apos;q. Tez orada yangilari qo&apos;shiladi!</div>
+          <EmptyState text="Hozircha faol auksion yo'q. Tez orada yangilari qo'shiladi!" />
         ) : (
           live.map(a => <AuctionCard key={a.id} a={a} onChanged={reload} />)
         )}

@@ -1,7 +1,8 @@
 import { accNo, game, num, rarity, type Account } from "@/lib/uzdrop";
 import ImageCarousel from "@/components/ImageCarousel";
 import GameFrame from "@/components/GameFrame";
-import Icon, { GameIcon } from "@/components/Icon";
+import { GameIcon } from "@/components/Icon";
+import { OlmosIcon } from "@/components/Olmos";
 
 /**
  * Akkaunt kartasi = faqat ramkali skrinshot (ramka kartaning o'zi, ichida yana ramka yo'q).
@@ -59,7 +60,7 @@ export default function AccountCard({ a, footer, onClick, compact, hidePrice }: 
         <span className="absolute right-0 bottom-0 z-30 rounded-br-xl flex items-center gap-1 bg-[#8B1515] text-white pl-5 sm:pl-6 pr-3 sm:pr-3.5 py-1 sm:py-1.5 whitespace-nowrap shadow-[0_-2px_12px_rgba(0,0,0,.35)]"
           style={{ clipPath: "polygon(14px 0, 100% 0, 100% 100%, 0 100%)" }}>
           <b className="text-xs sm:text-sm font-black tracking-tight tabular-nums">{num(a.price)}</b>
-          <Icon name="gem" className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#7DD3FC] self-center" strokeWidth={2.2} />
+          <OlmosIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
         </span></>}
       </div>
       {footer && <div className="mt-2 relative z-20">{footer}</div>}

@@ -89,7 +89,9 @@ export default function Login() {
 
   return (
     <div className="wrap py-12 grid place-items-center">
-      <div className="w-full max-w-md panel p-6 sm:p-8 animate-fade-in">
+      <div className="w-full max-w-md animate-fade-in">
+      <img src="/mascot/login.webp" alt="" aria-hidden draggable={false} className="w-44 sm:w-52 h-auto mx-auto -mb-6 relative z-10 drop-shadow-[0_18px_30px_rgba(0,0,0,.7)] select-none" />
+      <div className="panel p-6 sm:p-8 pt-8">
         <h1 className="h-title text-center">{mode === "up" ? "Ro'yxatdan o'tish" : "Kirish"}</h1>
         <p className="text-center text-muted text-sm mb-6">UzzDrop — o'yin akkauntlari savdosi</p>
 
@@ -136,6 +138,7 @@ export default function Login() {
             {busy ? "…" : sent ? "Tasdiqlash" : mode === "in" ? "Kirish" : mode === "up" ? "Ro'yxatdan o'tish" : "Kod yuborish"}
           </button>
         </form>
+      </div>
       </div>
     </div>
   );
