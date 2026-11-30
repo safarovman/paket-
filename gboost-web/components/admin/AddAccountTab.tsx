@@ -150,14 +150,14 @@ export default function AddAccountTab({ cases, admins, me, myTelegram, busy, aft
         <div><label className="label">Rank</label><input className="input" value={f.rank} onChange={set("rank")} /></div>
         <div><label className="label">Level</label><input className="input" inputMode="numeric" value={f.level} onChange={set("level")} /></div>
         <div className="col-span-2 sm:col-span-1">
-          <label className="label">{f.case_id ? "Qiymati" : "Sotuv narxi"} (so&apos;m) *</label>
+          <label className="label">{f.case_id ? "Qiymati" : "Sotuv narxi"} (olmos) *</label>
           <input className="input" inputMode="numeric" value={f.price} onChange={set("price")} />
           {price ? <p className="text-[11px] mt-1 font-bold" style={{ color: rarity(price).color }}>{rarity(price).name} • {som(price)}</p> : null}
         </div>
       </div>
       {mode === "quick" && (
         <div>
-          <label className="label">Sotuvchiga to&apos;lov (so&apos;m) *</label>
+          <label className="label">Sotuvchiga to&apos;lov (olmos) *</label>
           <input className="input" inputMode="numeric" value={f.payout} onChange={set("payout")} />
           <p className="text-[11px] text-muted mt-1">Saqlash bosilishi bilan bu summa sotuvchi balansiga darhol tushadi.{payout ? ` (${som(payout)})` : ""}</p>
         </div>

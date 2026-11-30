@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useUser } from "@/components/UserProvider";
-import { TELEGRAM_ADMIN, accNo, som, telegramLink } from "@/lib/uzdrop";
+import { TELEGRAM_ADMIN, accNo, som, toSom, telegramLink } from "@/lib/uzdrop";
 
 /**
  * Xarid / spin / to'ldirishdan keyin chiqadigan oyna.
@@ -29,7 +29,7 @@ export default function CodeCard({ code, kind, title, amount, accountId }: {
     no ? `Akkaunt ID: ${no}` : "",
     `Kod: ${code}`,
     title ? `Akkaunt: ${title}` : "",
-    amount ? `Summa: ${som(amount)}` : "",
+    amount ? (kind === "deposit" ? `Olmos: ${som(amount)} (${toSom(amount)})` : `Summa: ${som(amount)}`) : "",
     `Mening UzzDrop ID: ${profile?.public_id ?? "—"}`,
     kind === "deposit" ? "(To'lov chekini shu yerga yuboraman)" : "",
   ].filter(Boolean).join("\n");

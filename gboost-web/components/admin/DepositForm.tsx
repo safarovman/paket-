@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
 import { supabase, errText } from "@/lib/supabase";
-import { som } from "@/lib/uzdrop";
+import { som, toSom } from "@/lib/uzdrop";
 import { num, Tg, type ProfileRow } from "./shared";
 
-const PRESETS = [10_000, 50_000, 100_000, 500_000];
+const PRESETS = [12, 60, 120, 600]; // olmos
 const fmt = (n: number | null) => (n ? n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") : "");
 
 type Target = { public_id: number; username: string | null; telegram: string | null; balance: number };
@@ -83,9 +83,10 @@ export default function DepositForm({ users, initialId, after, onClose }: {
       </div>
 
       <div>
-        <label className="label">Summa (so&apos;m)</label>
-        <input className="input text-lg font-black max-w-xs" inputMode="numeric" placeholder="50 000"
+        <label className="label">Summa (olmos)</label>
+        <input className="input text-lg font-black max-w-xs" inputMode="numeric" placeholder="60"
           value={fmt(amount)} onChange={e => setAmount(num(e.target.value))} />
+        {!!amount && amount > 0 && <p className="text-xs text-muted mt-1">Foydalanuvchi to&apos;lashi kerak: <b className="text-accent">{toSom(amount)}</b> (1 olmos = 847 so&apos;m)</p>}
         <div className="flex flex-wrap gap-1.5 mt-2">
           {PRESETS.map(p => (
             <button key={p} type="button" onClick={() => setAmount(p)}

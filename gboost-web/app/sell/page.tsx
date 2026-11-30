@@ -36,7 +36,7 @@ function Sell() {
       <div className="grid sm:grid-cols-2 gap-3 mb-6">
         {[
           { q: false, i: "cart", t: "Bozorga qo'yish", d: `Narxni o'zingiz aytasiz. Sotilganda ${100 - COMMISSION * 100}% balansingizga tushadi.` },
-          { q: true,  i: "zap", t: "Tez sotish",      d: "UzzDrop akkauntni o'zi sotib oladi — admin tasdiqlashi bilan pul darhol balansda." },
+          { q: true,  i: "zap", t: "Tez sotish",      d: "UzzDrop akkauntni o'zi sotib oladi — admin tasdiqlashi bilan olmoslar darhol balansda." },
         ].map(o => (
           <button key={o.t} type="button" onClick={() => setQuick(o.q)}
             className={`panel p-4 text-left transition-colors ${quick === o.q ? "!border-accent bg-accent/5" : "hover:border-violet"}`}>
@@ -51,11 +51,11 @@ function Sell() {
         <p className="font-black uppercase mb-4">Qanday ishlaydi</p>
         <ol className="space-y-3">
           {[
-            ["Tizimga kiring", "Pul aynan shu UzzDrop akkauntingiz balansiga tushadi."],
+            ["Tizimga kiring", "Olmoslar aynan shu UzzDrop akkauntingiz balansiga tushadi."],
             ["Telegramda adminga yozing", `@${TELEGRAM_ADMIN} — tayyor xabar avtomatik ochiladi, bo'sh joylarni to'ldiring.`],
             ["Skrinshotlar va ma'lumotlarni yuboring", "Rank, skinlar, inventar rasmlari. Login/parolni admin so'raganda berasiz."],
-            ["Admin tekshiradi va saytga joylaydi", quick ? "Narx kelishilgach pul darhol balansingizga tushadi." : "E'lon rasmlari bilan bozorda paydo bo'ladi."],
-            [quick ? "Pulni ishlating" : "Sotilganda pul keladi", quick ? "Balansdagi pulga boshqa akkaunt sotib oling." : "Xaridor sotib olishi bilan pul balansingizda."],
+            ["Admin tekshiradi va saytga joylaydi", quick ? "Narx kelishilgach olmoslar darhol balansingizga tushadi." : "E'lon rasmlari bilan bozorda paydo bo'ladi."],
+            [quick ? "Olmoslarni ishlating" : "Sotilganda olmos keladi", quick ? "Balansdagi olmoslarga boshqa akkaunt sotib oling." : "Xaridor sotib olishi bilan olmoslar balansingizda."],
           ].map(([t, d], i) => (
             <li key={t} className="flex gap-3">
               <span className="w-7 h-7 shrink-0 rounded-lg bg-violet grid place-items-center font-black text-sm">{i + 1}</span>

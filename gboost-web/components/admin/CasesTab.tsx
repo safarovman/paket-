@@ -70,7 +70,7 @@ export default function CasesTab({ cases, pool, busy, onSave }: {
           <select className="input" value={f.game} onChange={e => setF({ ...f, game: e.target.value })}>
             {GAMES.map(g => <option key={g.id} value={g.id}>{g.icon} {g.name}</option>)}
           </select></div>
-        <div><label className="label">Narxi (so&apos;m)</label><input className="input" inputMode="numeric" value={f.price} onChange={e => setF({ ...f, price: e.target.value })} /></div>
+        <div><label className="label">Narxi (olmos)</label><input className="input" inputMode="numeric" value={f.price} onChange={e => setF({ ...f, price: e.target.value })} /></div>
         <div><label className="label">Rasm URL</label><input className="input" value={f.image_url} onChange={e => setF({ ...f, image_url: e.target.value })} placeholder="https://…" /></div>
         <div className="grid grid-cols-2 gap-3">
           <div><label className="label">Rang</label><input type="color" className="input !p-1 h-11" value={f.color} onChange={e => setF({ ...f, color: e.target.value })} /></div>

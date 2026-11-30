@@ -31,7 +31,7 @@ export default function AuctionsTab() {
   const [list, setList] = useState<AdminAuction[] | null>(null);
   const [accId, setAccId] = useState("");
   const [start, setStart] = useState("");
-  const [step, setStep] = useState("5000");
+  const [step, setStep] = useState("6");
   const [dur, setDur] = useState(1440);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
@@ -94,12 +94,12 @@ export default function AuctionsTab() {
         <div className="grid sm:grid-cols-2 gap-3">
           <div>
             <label className="label">Boshlang&apos;ich narx</label>
-            <input className="input" inputMode="numeric" value={start} onChange={e => setStart(e.target.value)} placeholder="100000" />
+            <input className="input" inputMode="numeric" value={start} onChange={e => setStart(e.target.value)} placeholder="120" />
             {sel && <p className="text-[11px] text-muted mt-1">Bozordagi narxi: {som(sel.price)}</p>}
           </div>
           <div>
             <label className="label">Minimal qadam</label>
-            <input className="input" inputMode="numeric" value={step} onChange={e => setStep(e.target.value)} placeholder="5000" />
+            <input className="input" inputMode="numeric" value={step} onChange={e => setStep(e.target.value)} placeholder="6" />
           </div>
         </div>
         <div>

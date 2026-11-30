@@ -57,7 +57,7 @@ export default function AuctionPage() {
       <div>
         <h1 className="h-title"><Icon name="gavel" className="w-6 h-6 text-accent mr-2" />Akkaunt auksioni</h1>
         <p className="text-muted text-sm mt-1">
-          Eng yuqori taklif bergan yutadi. Taklif summasi balansdan darhol yechiladi — taklifingiz oshib ketilsa, pul to&apos;liq qaytariladi.
+          Eng yuqori taklif bergan yutadi. Taklif summasi balansdan darhol yechiladi — taklifingiz oshib ketilsa, olmoslar to&apos;liq qaytariladi.
           Oxirgi 2 daqiqada taklif tushsa, auksion 2 daqiqaga uzayadi.
         </p>
       </div>
