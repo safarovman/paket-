@@ -8,6 +8,8 @@ import { useDepositSettings } from "@/lib/useDeposit";
 import LoginCta from "@/components/profile/LoginCta";
 import CodeCard from "@/components/CodeCard";
 import Icon from "@/components/Icon";
+import PageHero from "@/components/PageHero";
+import Olmos, { OlmosIcon } from "@/components/Olmos";
 
 const PRESETS = [12, 30, 60, 120, 300]; // olmos
 
@@ -85,14 +87,10 @@ export default function WalletPage() {
 
   return (
     <div className="wrap py-8 max-w-4xl animate-fade-in">
-      {/* Balans */}
-      <div className="panel p-6 sm:p-8 relative overflow-hidden text-center">
-        <div className="absolute inset-0 opacity-40 pointer-events-none"
-          style={{ background: "radial-gradient(circle at 50% 120%, rgba(255,200,61,.35), transparent 60%)" }} />
-        <p className="label relative">Sizning balansingiz</p>
-        <p className="relative text-4xl sm:text-5xl font-black text-accent">{som(profile?.balance)}</p>
-      </div>
-
+      {/* Balans — avatar olmos kartalarini ushlab turadi */}
+      <PageHero pose="wallet" tone="gold" tag="Sizning balansingiz"
+        title={<span className="text-accent text-3xl sm:text-5xl normal-case"><Olmos n={profile?.balance} icon="w-[.85em] h-[.85em]" /></span>}
+        text={<>1 olmos = {num(OLMOS_RATE)} so&apos;m · olmoslar bilan akkaunt sotib olasiz va auksionda qatnashasiz</>} />
       <div className="mt-6" />
 
       {msg && (
@@ -114,9 +112,9 @@ export default function WalletPage() {
               <div className="flex flex-wrap gap-1.5 mt-2">
                 {PRESETS.map(p => (
                   <button key={p} onClick={() => setAmount(p)}
-                    className={clsx("chip !text-xs !py-1.5 !px-2.5 border",
-                      amount === p ? "border-accent text-accent" : "border-line text-muted hover:text-white")}>
-                    {fmtInput(p)}
+                    className={clsx("chip !text-xs !py-1.5 !px-2.5 border gap-1",
+                      amount === p ? "border-accent text-accent bg-accent/10" : "border-line text-muted hover:text-white")}>
+                    <OlmosIcon className="w-3.5 h-3.5" />{fmtInput(p)}
                   </button>
                 ))}
               </div>

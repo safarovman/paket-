@@ -10,6 +10,8 @@ import ImageCarousel from "@/components/ImageCarousel";
 import AccountBindings from "@/components/AccountBindings";
 import Icon, { GameIcon } from "@/components/Icon";
 import HeroSlider from "@/components/HeroSlider";
+import Olmos from "@/components/Olmos";
+import PageHero, { EmptyState } from "@/components/PageHero";
 
 export default function MarketView({ hero = false }: { hero?: boolean }) {
   const params = useSearchParams();
@@ -117,7 +119,7 @@ export default function MarketView({ hero = false }: { hero?: boolean }) {
       {list === null ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 lg:gap-6">{Array.from({ length: 8 }).map((_, i) => <div key={i} className="panel aspect-video animate-pulse" />)}</div>
       ) : shown.length === 0 ? (
-        <div className="panel p-12 text-center text-muted">Hech narsa topilmadi</div>
+        <EmptyState text="Hech narsa topilmadi. Boshqa so'z bilan qidirib ko'ring." />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 lg:gap-6">
           {shown.map(a => <AccountCard key={a.id} a={a} onClick={() => setSel(a)} />)}
@@ -184,7 +186,7 @@ export default function MarketView({ hero = false }: { hero?: boolean }) {
                       </div>
                     </div>
                     <div className="shrink-0 sm:text-right">
-                      <p className="text-3xl sm:text-4xl font-black text-accent drop-shadow-[0_2px_8px_rgba(0,0,0,.8)]">{som(sel.price)}</p>
+                      <p className="text-3xl sm:text-4xl font-black text-accent drop-shadow-[0_2px_8px_rgba(0,0,0,.8)]"><Olmos n={sel.price} /></p>
                     </div>
                   </div>
 
@@ -211,7 +213,8 @@ export default function MarketView({ hero = false }: { hero?: boolean }) {
                     </div>
                     <div className="space-y-3">
                       <AccountBindings bindings={sel.bindings} origin={sel.origin} />
-                      <div className="rounded-xl border border-accent/40 bg-accent/10 p-3">
+                      <div className="relative rounded-xl border border-accent/40 bg-accent/10 p-3 pr-24 sm:pr-28 overflow-hidden">
+                        <img src="/mascot/support.webp" alt="" aria-hidden draggable={false} className="absolute -right-3 -bottom-3 w-28 sm:w-32 h-auto select-none pointer-events-none" />
                         <p className="text-sm">
                           Qo&apos;shimcha ma&apos;lumot kerak bo&apos;lsa — Telegram orqali adminga murojaat qiling:
                           {" "}<b className="text-accent">@{TELEGRAM_ADMIN}</b>

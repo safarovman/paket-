@@ -8,6 +8,7 @@ import { SPIN_ENABLED, som, game, rarity, ago, type Account, type Delivery } fro
 import CodeCard from "@/components/CodeCard";
 import LoginCta from "@/components/profile/LoginCta";
 import Icon, { GameIcon } from "@/components/Icon";
+import Olmos from "@/components/Olmos";
 
 type Tab = "inv" | "buy" | "mine" | "tx";
 const TABS: { id: Tab; label: string }[] = [
@@ -171,8 +172,11 @@ export default function ProfilePage() {
 
   return (
     <div className="wrap py-8 animate-fade-in">
-      {/* Sarlavha */}
-      <div className="panel p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-5 relative overflow-hidden">
+      {/* Sarlavha — o'ngda qo'llarini qovushtirgan avatar, kartadan chiqib turadi */}
+      <div className="relative sm:pt-6">
+      <img src="/mascot/profile.webp" alt="" aria-hidden draggable={false}
+        className="hidden sm:block absolute z-20 right-4 bottom-0 w-40 lg:w-48 h-auto pointer-events-none select-none drop-shadow-[0_18px_30px_rgba(0,0,0,.7)]" />
+      <div className="panel p-5 sm:p-6 sm:pr-48 lg:pr-56 flex flex-col sm:flex-row sm:items-center gap-5 relative overflow-hidden">
         <div className="absolute -right-20 -top-20 w-64 h-64 rounded-full bg-violet/20 blur-3xl pointer-events-none" />
         <div className="w-16 h-16 rounded-2xl bg-violet grid place-items-center text-2xl font-black uppercase shrink-0">
           {(profile?.username || user.email || "?")[0]}
@@ -188,10 +192,11 @@ export default function ProfilePage() {
         <div className="relative flex items-center gap-3">
           <div>
             <p className="label !mb-0.5">Balans</p>
-            <p className="text-2xl font-black text-accent whitespace-nowrap">{som(profile?.balance)}</p>
+            <p className="text-2xl font-black text-accent whitespace-nowrap"><Olmos n={profile?.balance} /></p>
           </div>
           <Link href="/wallet" className="btn-accent">+ To&apos;ldirish</Link>
         </div>
+      </div>
       </div>
 
       {/* Tablar */}

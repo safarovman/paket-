@@ -7,6 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { useUser } from "@/components/UserProvider";
 import { som } from "@/lib/uzdrop";
 import Icon from "@/components/Icon";
+import Olmos from "@/components/Olmos";
 
 const NAV = [
   { href: "/", label: "Akkauntlar", icon: "cart" },
@@ -55,7 +56,7 @@ export default function Navbar() {
                 <span className="text-sm font-black text-accent">{profile?.public_id ?? "…"}</span>
               </Link>
               <Link href="/wallet" className="flex items-center rounded-xl bg-panel border border-line overflow-hidden">
-                <span className="px-3 py-2 text-sm font-extrabold text-accent whitespace-nowrap">{som(profile?.balance)}</span>
+                <span className="px-3 py-2 text-sm font-extrabold text-accent whitespace-nowrap"><Olmos n={profile?.balance} icon="w-4 h-4" /></span>
                 <span className="bg-accent text-[#1B1400] w-9 h-9 grid place-items-center font-black text-lg">+</span>
               </Link>
               <div className="relative">
