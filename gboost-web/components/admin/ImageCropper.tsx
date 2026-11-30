@@ -165,7 +165,7 @@ export default function ImageCropper({ file, game, frame, index, total, onDone, 
                 </GameFrame>
                 <p className="font-extrabold text-sm mt-2">Akkaunt nomi</p>
                 <p className="text-xs text-muted">#1001 Rank</p>
-                <p className="font-black text-accent mt-1">150 000 so&apos;m</p>
+                <p className="font-black text-accent mt-1">177 olmos</p>
               </div>
             </div>
           </div>

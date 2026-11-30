@@ -3,13 +3,13 @@ import { useCallback, useEffect, useState } from "react";
 import clsx from "clsx";
 import { supabase, errText } from "@/lib/supabase";
 import { useUser } from "@/components/UserProvider";
-import { som, ago, PAY_METHODS, TELEGRAM_ADMIN, telegramLink } from "@/lib/uzdrop";
+import { som, ago, num, toSom, OLMOS_RATE, PAY_METHODS, TELEGRAM_ADMIN, telegramLink } from "@/lib/uzdrop";
 import { useDepositSettings } from "@/lib/useDeposit";
 import LoginCta from "@/components/profile/LoginCta";
 import CodeCard from "@/components/CodeCard";
 import Icon from "@/components/Icon";
 
-const PRESETS = [10_000, 25_000, 50_000, 100_000, 250_000];
+const PRESETS = [12, 30, 60, 120, 300]; // olmos
 
 interface Dep { id: string; code: string | null; amount: number; method: string; status: string; created_at: string; }
 interface Wd  { id: string; amount: number; card: string; status: string; created_at: string; }
@@ -28,7 +28,7 @@ export default function WalletPage() {
   const { user, profile, loading, refresh } = useUser();
   const [tab, setTab] = useState<"in" | "out">("in");
   const [method, setMethod] = useState(PAY_METHODS[0].id);
-  const [amount, setAmount] = useState(50_000);
+  const [amount, setAmount] = useState(60);
   const [note, setNote] = useState("");
   const [wAmount, setWAmount] = useState(0);
   const [card, setCard] = useState("");
@@ -55,7 +55,7 @@ export default function WalletPage() {
 
   const deposit = async () => {
     setMsg(null);
-    if (amount < 1000) return setMsg({ ok: false, t: "Minimal summa 1 000 so'm" });
+    if (amount < 1) return setMsg({ ok: false, t: "Minimal summa 1 olmos" });
     setBusy(true);
     const { data, error } = await supabase.rpc("request_deposit", { p_amount: amount, p_method: method, p_note: note || null });
     setBusy(false);
@@ -67,7 +67,7 @@ export default function WalletPage() {
 
   const withdraw = async () => {
     setMsg(null);
-    if (wAmount < 10_000) return setMsg({ ok: false, t: "Minimal yechish 10 000 so'm" });
+    if (wAmount < 12) return setMsg({ ok: false, t: "Minimal yechish 12 olmos" });
     if (card.replace(/\D/g, "").length < 16) return setMsg({ ok: false, t: "Karta raqamini to'liq kiriting (16 raqam)" });
     setBusy(true);
     const { error } = await supabase.rpc("request_withdraw", { p_amount: wAmount, p_card: card.trim() });
@@ -105,9 +105,12 @@ export default function WalletPage() {
           <div className="panel p-5 space-y-4">
             <p className="label">Admin orqali to&apos;ldirish (hozir ishlaydi)</p>
             <div>
-              <label className="label">Summa</label>
+              <label className="label">Necha olmos kerak?</label>
               <input className="input text-lg font-black" inputMode="numeric" value={fmtInput(amount)}
-                onChange={e => setAmount(digits(e.target.value))} placeholder="50 000" />
+                onChange={e => setAmount(digits(e.target.value))} placeholder="60" />
+              <p className="text-xs text-muted mt-1.5">
+                To&apos;lov: <b className="text-accent">{toSom(amount)}</b> <span className="text-muted">· 1 olmos = {num(OLMOS_RATE)} so&apos;m</span>
+              </p>
               <div className="flex flex-wrap gap-1.5 mt-2">
                 {PRESETS.map(p => (
                   <button key={p} onClick={() => setAmount(p)}
@@ -125,9 +128,9 @@ export default function WalletPage() {
             <ol className="text-xs text-muted space-y-1.5 list-decimal pl-5">
               <li>Tugmani bosing — Telegramda <b className="text-white">@{TELEGRAM_ADMIN}</b> ga ID va summa bilan xabar ochiladi.</li>
               <li>Admin to&apos;lov uchun karta raqamini beradi. To&apos;lab, chekni yuboring.</li>
-              <li>Admin tasdiqlashi bilan pul balansingizda ko&apos;rinadi.</li>
+              <li>Admin tasdiqlashi bilan olmoslar balansingizda ko&apos;rinadi.</li>
             </ol>
-            <a href={telegramLink(`Balans to'ldirmoqchiman\nMening UzzDrop ID: ${profile?.public_id ?? ""}\nSumma: ${som(amount)}`)}
+            <a href={telegramLink(`Balans to'ldirmoqchiman\nMening UzzDrop ID: ${profile?.public_id ?? ""}\nOlmos: ${som(amount)} (${toSom(amount)})`)}
               target="_blank" rel="noopener noreferrer" className="btn-accent w-full">Telegramda adminga yozish</a>
             <p className="text-[11px] text-muted"><Icon name="alert" className="w-3.5 h-3.5 mr-1 text-accent" />Faqat <b className="text-white">@{TELEGRAM_ADMIN}</b> ga to&apos;lang. Boshqa &quot;admin&quot;larga ishonmang — admin sizga birinchi yozmaydi.</p>
           </div>
@@ -140,7 +143,7 @@ export default function WalletPage() {
                 <span className="chip bg-accent/15 text-accent">Tez kunda</span>
               </div>
             ))}
-            <p className="text-xs text-muted">Kartadan avtomatik to&apos;ldirish tez orada qo&apos;shiladi — to&apos;lov qilishingiz bilan pul darhol balansga tushadi.</p>
+            <p className="text-xs text-muted">Kartadan avtomatik to&apos;ldirish tez orada qo&apos;shiladi — to&apos;lov qilishingiz bilan olmoslar darhol balansga tushadi.</p>
           </div>
 
           <History title="To'ldirishlar tarixi" rows={deps.map(d => ({ id: d.id, a: d.amount, s: d.status, sub: `${d.method === "telegram" ? "Telegram (admin)" : PAY_METHODS.find(m => m.id === d.method)?.name ?? d.method} • ${ago(d.created_at)} oldin` }))} />

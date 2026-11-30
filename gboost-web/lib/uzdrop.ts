@@ -107,15 +107,24 @@ export const IMAGE_OUT_W = 1280;
 
 export const COMMISSION = 0.10;
 
-export const som = (n: number | null | undefined) =>
-  (n ?? 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " so'm";
+/** Saytdagi pul birligi — OLMOS (token). Haqiqiy pul faqat admin orqali to'ldirishda: 1 olmos = 847 so'm */
+export const OLMOS_RATE = 847;
+export const CURRENCY = "olmos";
+/** Raqamni guruhlab yozadi: 12345 → "12 345" */
+export const num = (n: number | null | undefined) => Math.round(n ?? 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+/** Olmos summasi: 590 → "590 olmos" (eski nomi "som" saqlangan — hamma joyda olmos chiqadi) */
+export const som = (n: number | null | undefined) => `${num(n)} ${CURRENCY}`;
+export const olmos = som;
+/** Olmosning so'mdagi qiymati (faqat to'ldirishda ko'rsatish uchun) */
+export const toSom = (olm: number | null | undefined) => `${num((olm ?? 0) * OLMOS_RATE)} so'm`;
 
 /** Narxga qarab noyoblik rangi (bulldrop-uslubidagi glow uchun) */
 export function rarity(price: number) {
-  if (price >= 1_000_000) return { name: "Afsonaviy", color: "#FFC83D" };
-  if (price >= 400_000)   return { name: "Epik",      color: "#FF4D6A" };
-  if (price >= 150_000)   return { name: "Noyob",     color: "#A08BFF" };
-  if (price >= 50_000)    return { name: "Kam",       color: "#3D8BFF" };
+  // chegaralar olmosda (≈ 1 mln / 400 ming / 150 ming / 50 ming so'm)
+  if (price >= 1181) return { name: "Afsonaviy", color: "#FFC83D" };
+  if (price >= 472)  return { name: "Epik",      color: "#FF4D6A" };
+  if (price >= 177)  return { name: "Noyob",     color: "#A08BFF" };
+  if (price >= 59)   return { name: "Kam",       color: "#3D8BFF" };
   return                          { name: "Oddiy",     color: "#7F89B0" };
 }
 

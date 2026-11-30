@@ -75,7 +75,7 @@ export default function AuctionCard({ a, onChanged }: { a: AuctionItem; onChange
           {a.leader && <> · Yetakchi: <b className={a.is_mine_leading ? "text-win" : "text-white"}>{a.is_mine_leading ? "Siz" : `${a.leader.name} (ID ${a.leader.public_id})`}</b></>}
         </p>
 
-        {a.is_mine_leading && <p className="text-xs font-bold text-win"><Icon name="trophy" className="w-3.5 h-3.5 mr-1" />Hozir siz yetakchisiz! Taklifingiz oshib ketilsa, pulingiz balansga to&apos;liq qaytadi.</p>}
+        {a.is_mine_leading && <p className="text-xs font-bold text-win"><Icon name="trophy" className="w-3.5 h-3.5 mr-1" />Hozir siz yetakchisiz! Taklifingiz oshib ketilsa, olmoslaringiz balansga to&apos;liq qaytadi.</p>}
 
         <div className="flex flex-col sm:flex-row gap-2">
           <div className="flex-1">
@@ -96,7 +96,7 @@ export default function AuctionCard({ a, onChanged }: { a: AuctionItem; onChange
           ))}
         </div>
         {user && amount >= a.min_next && (
-          <p className="text-[11px] text-muted">Balansdan yechiladi: <b className="text-white">{som(charge)}</b>. Auksionda yutqazsangiz, pul to&apos;liq qaytariladi.</p>
+          <p className="text-[11px] text-muted">Balansdan yechiladi: <b className="text-white">{som(charge)}</b>. Auksionda yutqazsangiz, olmoslar to&apos;liq qaytariladi.</p>
         )}
         {msg && <p className={`text-sm font-bold ${msg.ok ? "text-win" : "text-lose"}`}>{msg.t}</p>}
 

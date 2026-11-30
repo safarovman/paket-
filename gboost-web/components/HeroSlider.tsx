@@ -44,8 +44,8 @@ const SLIDES: Slide[] = [
   },
   {
     tag: "SOTISH",
-    title: <>Akkauntingizni <span className="text-accent">pulga</span> aylantiring</>,
-    text: "Adminga Telegramda yozing — akkauntni tekshirib, rasmlari bilan saytga joylaydi. Sotilganda pul balansingizda.",
+    title: <>Akkauntingizni <span className="text-accent">olmosga</span> aylantiring</>,
+    text: "Adminga Telegramda yozing — akkauntni tekshirib, rasmlari bilan saytga joylaydi. Sotilganda olmoslar balansingizda.",
     cta: { label: "Qanday sotiladi?", href: "/sell" },
     pose: "wave",
     bg: "from-[#3D0A1E] via-[#1F0A12] to-[#0B0606]",

@@ -1,4 +1,4 @@
-// Supabase Edge Function: har bir yangi pul harakatini adminlarning Telegramiga yuboradi.
+// Supabase Edge Function: har bir yangi olmos harakatini adminlarning Telegramiga yuboradi.
 // Baza triggeri (12_notify.sql) faqat tranzaksiya ID sini yuboradi; funksiya ma'lumotni
 // bazadan O'ZI o'qiydi va har bir tranzaksiya haqida faqat BIR marta xabar beradi —
 // shuning uchun begona odam soxta xabar yubora olmaydi (maxfiy parol kerak emas).
@@ -9,11 +9,14 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const LABEL: Record<string, string> = {
-  buy: "🛒 Akkaunt sotib olindi", deposit: "💳 Balans to'ldirildi", withdraw: "🏦 Pul yechish",
-  sale: "💰 Sotuvchiga pul tushdi", quick_sell: "⚡ Tez sotish to'lovi", refund: "↩️ Pul qaytarildi", bid: "🔨 Auksion taklifi", bid_refund: "↩️ Auksion taklifi qaytarildi",
+  buy: "🛒 Akkaunt sotib olindi", deposit: "💳 Balans to'ldirildi", withdraw: "🏦 Olmos yechish",
+  sale: "💰 Sotuvchiga olmos tushdi", quick_sell: "⚡ Tez sotish to'lovi", refund: "↩️ Olmos qaytarildi", bid: "🔨 Auksion taklifi", bid_refund: "↩️ Auksion taklifi qaytarildi",
   spin: "🎰 Spin", win_sell: "🎰 Yutuq sotildi", admin: "🛠 Admin tuzatishi",
 };
-const som = (n: number) => `${Math.abs(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ")} so'm`;
+// Saytdagi birlik — OLMOS (1 olmos = 847 so'm)
+const RATE = 847;
+const grp = (n: number) => Math.abs(Math.round(n)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+const som = (n: number) => `${grp(n)} olmos (≈ ${grp(n * RATE)} so'm)`;
 const esc = (s: unknown) => String(s ?? "").replace(/[<>&]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;" }[c]!));
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

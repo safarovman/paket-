@@ -65,7 +65,7 @@ const D_STATUS: Record<Delivery["status"], { t: string; c: string }> = {
   pending:   { t: "Ko'rib chiqilmoqda", c: "text-accent" },
   waiting:   { t: "Adminga yozing",  c: "text-accent" },
   delivered: { t: "Topshirildi",     c: "text-win" },
-  cancelled: { t: "Bekor, pul qaytdi", c: "text-lose" },
+  cancelled: { t: "Bekor, olmos qaytdi", c: "text-lose" },
 };
 
 function DeliveryBox({ d, onOpen }: { d?: Delivery; onOpen: () => void }) {
