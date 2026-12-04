@@ -24,7 +24,6 @@ const OWNERS = (Deno.env.get("TELEGRAM_ADMIN_CHAT_IDS") ?? "").split(",").map((s
 const RATE = 847;            // 1 olmos = 847 so'm
 const MIN = 10_000, MAX = 10_000_000; // so'm
 const SITE = "https://uzdrop.ogiloyadirova.workers.dev";
-const SUPPORT = "perdeloto";
 
 const B_TOPUP = "➕ Hisob to'ldirish";
 const B_CANCEL = "⬅️ Bekor qilish";
@@ -198,6 +197,48 @@ async function onReceipt(chat: number, from: Record<string, any>, fileId: string
   return send(chat, "✅ Chekingiz adminga yuborildi.\n\n⏳ <b>Admin tasdiqlashini kuting.</b> Natija shu yerga keladi.", { reply_markup: mainKb });
 }
 
+// ---------- Adminga xabar (yordam) — nik ko'rsatilmaydi, hammasi bot orqali ----------
+// Foydalanuvchi xabari adminlarga "#u<chat>" belgisi bilan boradi; admin shu xabarga REPLY qilsa,
+// javob bot nomidan foydalanuvchiga yuboriladi.
+const supportIntro: Record<string, string> = {
+  sell: "💰 <b>Akkauntingizni sotish</b>\n\nShu yerga yozing: o'yin, rank/level, skinlar, qancha olmosga sotmoqchisiz va akkaunt skrinshotlarini yuboring. Admin tekshirib javob beradi.",
+  help: "✉️ <b>Admin bilan aloqa</b>\n\nSavolingizni shu yerga yozing (rasm ham yuborishingiz mumkin) — admin shu chatda javob beradi.",
+};
+
+async function toAdmins(chat: number, from: Record<string, any>, header: string, m?: Record<string, any>) {
+  const who = from.username ? `@${esc(from.username)}` : esc([from.first_name, from.last_name].filter(Boolean).join(" ") || "foydalanuvchi");
+  const head = `${header}\n👤 ${who} · #u${chat}\n<i>Javob berish uchun shu xabarga reply qiling.</i>`;
+  for (const a of await allAdmins()) {
+    const h = await send(a, head);
+    if (m?.message_id) await tg("copyMessage", { chat_id: a, from_chat_id: chat, message_id: m.message_id, reply_to_message_id: h?.result?.message_id });
+  }
+}
+
+async function startSupport(chat: number, from: Record<string, any>, kind: string, extra = "") {
+  await setSess(chat, { step: "support" });
+  if (kind.startsWith("acc")) {
+    await toAdmins(chat, from, `❓ <b>Akkaunt #${esc(kind.slice(3))} haqida savol</b>`);
+    return send(chat, `❓ <b>Akkaunt #${esc(kind.slice(3))}</b> haqida savolingizni shu yerga yozing — admin javob beradi.`, { reply_markup: mainKb });
+  }
+  if (kind.startsWith("code")) {
+    const code = esc(extra);
+    await toAdmins(chat, from, `🔑 <b>Akkauntni olish uchun kod:</b> <code>${code}</code>\nKodni admin paneldagi «Kod» bo'limida tekshiring va login/parolni shu yerda yuboring.`);
+    return send(chat, `🔑 Kodingiz (<code>${code}</code>) adminga yuborildi.\n\nAdmin kodni tekshirib, akkaunt ma'lumotlarini <b>shu chatda</b> yuboradi.`, { reply_markup: mainKb });
+  }
+  return send(chat, supportIntro[kind] ?? supportIntro.help, { reply_markup: mainKb });
+}
+
+async function onAdminReply(chat: number, m: Record<string, any>) {
+  const ref = String(m.reply_to_message?.text ?? m.reply_to_message?.caption ?? "");
+  const mm = ref.match(/#u(\d{3,15})/);
+  if (!mm) return false;
+  const user = Number(mm[1]);
+  await send(user, "👮 <b>Admin javobi:</b>");
+  const r = await tg("copyMessage", { chat_id: user, from_chat_id: chat, message_id: m.message_id });
+  await send(chat, r?.ok ? "✅ Javob yuborildi." : "⚠️ Yuborilmadi — foydalanuvchi botni bloklagan bo'lishi mumkin.");
+  return true;
+}
+
 // ---------- Natijani foydalanuvchiga va adminlarga ----------
 // kind: "approved" — Telegramda tasdiqlandi (balans hali to'ldirilmagan)
 //       "credited" — admin panelda balans to'ldirildi
@@ -208,7 +249,7 @@ async function announce(r: Record<string, any>, kind: "approved" | "credited" | 
       ? `✅ <b>Hisobingiz to'ldirildi!</b>\n\n💎 +${grp(r.amount)} olmos hisobingizga qo'shildi.\n💼 Balans: <b>${grp(r.balance ?? 0)} olmos</b>`
       : kind === "approved"
         ? `✅ <b>Hisobingizni admin ko'rib tasdiqladi!</b>\n\n💎 ${grp(r.amount)} olmos tez orada hisobingizga qo'shiladi — qo'shilganda shu yerga xabar keladi.`
-        : `❌ <b>Uzr, sizda muammolar borligi uchun hisobingizni to'ldira olmadik.</b>\n\n🔖 So'rov: <code>${esc(r.code)}</code>\nSavollar bo'lsa: @${SUPPORT}`;
+        : `❌ <b>Uzr, sizda muammolar borligi uchun hisobingizni to'ldira olmadik.</b>\n\n🔖 So'rov: <code>${esc(r.code)}</code>\nSavollaringiz bo'lsa, shu yerga yozing — admin javob beradi.`;
     await send(r.chat, text, { reply_markup: mainKb });
   }
   const label = kind === "credited" ? `💎 Balans to'ldirildi — ${by}` : kind === "approved" ? `✅ Tasdiqlandi — ${by}` : `❌ Rad etildi — ${by}`;
@@ -276,17 +317,29 @@ async function onMessage(m: Record<string, any>) {
     return onAdminStep(chat, s0, m, text);
   }
   if (text === "/admin") return (await isAdmin(chat)) ? adminMenu(chat) : send(chat, "Bu buyruq faqat adminlar uchun.");
+  // Admin foydalanuvchi xabariga reply qildi → javob foydalanuvchiga
+  if (m.reply_to_message && await isAdmin(chat) && await onAdminReply(chat, m)) return;
   if (s0.chat_id && (!s0.step || s0.step === "idle") && m.from) {
     await sb.from("tg_sessions").upsert({ chat_id: chat, first_name: m.from.first_name ?? null, tg_username: m.from.username ?? null, updated_at: new Date().toISOString() });
   }
-  if (m.photo?.length) return onReceipt(chat, m.from ?? {}, m.photo[m.photo.length - 1].file_id, true);
-  if (m.document?.file_id) return onReceipt(chat, m.from ?? {}, m.document.file_id, false);
   if (text.startsWith("/start")) {
     const arg = text.split(/\s+/)[1] ?? "";
     const pre = arg.match(/^id(\d{3,12})$/i);           // saytdan: t.me/<bot>?start=id100245
     if (pre) { await setSess(chat, { step: "ask_id" }); return onId(chat, pre[1]); }
+    if (arg === "sell" || arg === "help") return startSupport(chat, m.from ?? {}, arg);
+    const acc = arg.match(/^acc(\d{1,9})$/i);
+    if (acc) return startSupport(chat, m.from ?? {}, `acc${acc[1]}`);
+    const code = arg.match(/^code_([A-Za-z0-9-]{4,24})$/);
+    if (code) return startSupport(chat, m.from ?? {}, "code", code[1].toUpperCase());
     return welcome(chat);
   }
+  // Yordam rejimi: xabar/rasm adminlarga boradi (chek emas)
+  if (s0.step === "support" && text !== B_TOPUP && text !== B_CANCEL) {
+    await toAdmins(chat, m.from ?? {}, "✉️ <b>Foydalanuvchidan xabar</b>", m);
+    return send(chat, "✅ Xabaringiz adminga yuborildi. Javob shu yerga keladi.");
+  }
+  if (m.photo?.length) return onReceipt(chat, m.from ?? {}, m.photo[m.photo.length - 1].file_id, true);
+  if (m.document?.file_id) return onReceipt(chat, m.from ?? {}, m.document.file_id, false);
   if (text === B_TOPUP) return askId(chat);
   if (text === B_CANCEL) return welcome(chat);
 
@@ -294,6 +347,10 @@ async function onMessage(m: Record<string, any>) {
   if (s.step === "ask_id") return onId(chat, text);
   if (s.step === "ask_sum") return onSum(chat, text);
   if (s.step === "receipt") return send(chat, "📎 To'lov chekini <b>rasm</b> yoki <b>fayl</b> qilib yuboring.");
+  if (text && !text.startsWith("/") && !(await isAdmin(chat))) {
+    await toAdmins(chat, m.from ?? {}, "✉️ <b>Foydalanuvchidan xabar</b>", m);
+    return send(chat, `✅ Xabaringiz adminga yuborildi. Javob shu yerga keladi.\n\nHisobni to'ldirish uchun <b>${B_TOPUP}</b> tugmasini bosing.`, { reply_markup: mainKb });
+  }
   return send(chat, `Hisobni to'ldirish uchun <b>${B_TOPUP}</b> tugmasini bosing.`, { reply_markup: mainKb });
 }
 

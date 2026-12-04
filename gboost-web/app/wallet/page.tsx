@@ -3,8 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import clsx from "clsx";
 import { supabase, errText } from "@/lib/supabase";
 import { useUser } from "@/components/UserProvider";
-import { som, ago, num, toSom, OLMOS_RATE, PAY_METHODS, TELEGRAM_ADMIN, telegramLink } from "@/lib/uzdrop";
-import { useDepositSettings, useTelegramBot } from "@/lib/useDeposit";
+import { som, ago, num, toSom, OLMOS_RATE, PAY_METHODS, botLink } from "@/lib/uzdrop";
+import { useDepositSettings, useBot } from "@/lib/useDeposit";
 import LoginCta from "@/components/profile/LoginCta";
 import CodeCard from "@/components/CodeCard";
 import Icon from "@/components/Icon";
@@ -38,10 +38,10 @@ export default function WalletPage() {
   const [wds, setWds] = useState<Wd[]>([]);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
-  const bot = useTelegramBot();
+  const bot = useBot();
 
   // Telegram bot orqali: bot ID bilan ochiladi, qolgan hammasi (summa, karta, chek) botda
-  const botLink = bot ? `https://t.me/${bot}?start=id${profile?.public_id ?? ""}` : "";
+  const topupLink = botLink(bot, `id${profile?.public_id ?? ""}`);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const { settings: dep } = useDepositSettings();
   const DEPOSIT_CARD = dep?.card ?? "…";
@@ -127,33 +127,15 @@ export default function WalletPage() {
               <p className="text-xs text-muted">Sizning ID raqamingiz</p>
               <p className="text-3xl font-black text-accent">{profile?.public_id ?? "—"}</p>
             </div>
-            {bot ? (
-              <>
-                <ol className="text-xs text-muted space-y-1.5 list-decimal pl-5">
-                  <li>Tugmani bosing — <b className="text-white">@{bot}</b> boti ochiladi va ID raqamingizni tasdiqlaydi.</li>
-                  <li>Botda summani kiriting — bot karta raqamini beradi.</li>
-                  <li>To&apos;lab, chekni botga yuboring. Admin tekshirib tasdiqlagach, olmoslar balansingizga tushadi.</li>
-                </ol>
-                <a href={botLink} target="_blank" rel="noopener noreferrer" className="btn-accent w-full gap-2">
-                  <Icon name="send" />Telegram bot orqali to&apos;ldirish
-                </a>
-                <a href={telegramLink(`Balans to'ldirmoqchiman\nMening UzzDrop ID: ${profile?.public_id ?? ""}\nOlmos: ${som(amount)} (${toSom(amount)})`)}
-                  target="_blank" rel="noopener noreferrer" className="block text-center text-xs text-muted hover:text-white">
-                  Bot ishlamasa — <b>@{TELEGRAM_ADMIN}</b> ga yozing
-                </a>
-              </>
-            ) : (
-              <>
-                <ol className="text-xs text-muted space-y-1.5 list-decimal pl-5">
-                  <li>Tugmani bosing — Telegramda <b className="text-white">@{TELEGRAM_ADMIN}</b> ga ID va summa bilan xabar ochiladi.</li>
-                  <li>Admin to&apos;lov uchun karta raqamini beradi. To&apos;lab, chekni yuboring.</li>
-                  <li>Admin tasdiqlashi bilan olmoslar balansingizda ko&apos;rinadi.</li>
-                </ol>
-                <a href={telegramLink(`Balans to'ldirmoqchiman\nMening UzzDrop ID: ${profile?.public_id ?? ""}\nOlmos: ${som(amount)} (${toSom(amount)})`)}
-                  target="_blank" rel="noopener noreferrer" className="btn-accent w-full">Telegramda adminga yozish</a>
-              </>
-            )}
-            <p className="text-[11px] text-muted"><Icon name="alert" className="w-3.5 h-3.5 mr-1 text-accent" />Faqat UzzDrop boti yoki <b className="text-white">@{TELEGRAM_ADMIN}</b> bilan ishlang. Boshqa &quot;admin&quot;larga ishonmang — admin sizga birinchi yozmaydi.</p>
+            <ol className="text-xs text-muted space-y-1.5 list-decimal pl-5">
+              <li>Tugmani bosing — <b className="text-white">@{bot}</b> boti ochiladi va ID raqamingizni tasdiqlaydi.</li>
+              <li>Botda summani kiriting — bot karta raqamini beradi.</li>
+              <li>To&apos;lab, chekni botga yuboring. Admin tekshirib tasdiqlagach, olmoslar balansingizga tushadi.</li>
+            </ol>
+            <a href={topupLink} target="_blank" rel="noopener noreferrer" className="btn-accent w-full gap-2">
+              <Icon name="send" />Telegram bot orqali to&apos;ldirish
+            </a>
+            <p className="text-[11px] text-muted"><Icon name="alert" className="w-3.5 h-3.5 mr-1 text-accent" />Faqat rasmiy <b className="text-white">@{bot}</b> boti orqali to&apos;lang. Boshqa &quot;admin&quot;larga ishonmang — admin sizga birinchi yozmaydi.</p>
           </div>
 
           <div className="panel p-5 space-y-3">

@@ -1,9 +1,12 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { uploadImage } from "@/lib/upload";
 import { errText } from "@/lib/supabase";
 import ImageCropper, { cropFile, type CropParams } from "@/components/admin/ImageCropper";
 import Icon from "@/components/Icon";
+
+// Ctrl+V: sahifada bir nechta yuklagich bo'lsa, faqat oxirgi ochilgani rasmni oladi
+const pasteStack: symbol[] = [];
 
 /** Yuklangan rasmni (URL) qayta kesish uchun faylga aylantiradi */
 async function urlToFile(url: string): Promise<File> {
@@ -32,6 +35,28 @@ export default function ImageUploader({ value, onChange, max = 8, game = "other"
   const [err, setErr] = useState("");
   const [drag, setDrag] = useState(false);
 
+  // Ctrl+V — nusxalangan rasm(lar)ni qo'shish (skrinshot, brauzerdan "Rasmni nusxalash")
+  const me = useRef(Symbol("uploader"));
+  const addRef = useRef<(f: File[]) => void>(() => {});
+  useEffect(() => {
+    const id = me.current;
+    pasteStack.push(id);
+    const onPaste = (e: ClipboardEvent) => {
+      if (pasteStack[pasteStack.length - 1] !== id) return;
+      const files = Array.from(e.clipboardData?.items ?? [])
+        .filter(i => i.kind === "file" && i.type.startsWith("image/"))
+        .map(i => i.getAsFile()).filter(Boolean) as File[];
+      if (!files.length) return;               // matn bo'lsa — oddiy joylash
+      e.preventDefault();
+      addRef.current(files.map((f, k) => new File([f], f.name && f.name !== "image.png" ? f.name : `paste-${Date.now()}-${k}.png`, { type: f.type })));
+    };
+    document.addEventListener("paste", onPaste);
+    return () => {
+      document.removeEventListener("paste", onPaste);
+      const i = pasteStack.indexOf(id); if (i >= 0) pasteStack.splice(i, 1);
+    };
+  }, []);
+
   // 1) Fayllar tanlanadi → kesish navbatiga
   const add = (files: FileList | File[]) => {
     setErr("");
@@ -39,6 +64,7 @@ export default function ImageUploader({ value, onChange, max = 8, game = "other"
     if (!list.length) return;
     setDone([]); setQi(0); setQueue(list);
   };
+  addRef.current = (files: File[]) => { if (!busy && !queue.length && !edit) add(files); };
 
   // 2) Kesilganlar yuklanadi
   const upload = async (files: File[]) => {
@@ -130,14 +156,14 @@ export default function ImageUploader({ value, onChange, max = 8, game = "other"
             onDragOver={e => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
             onDrop={e => { e.preventDefault(); setDrag(false); add(e.dataTransfer.files); }}
             className={`aspect-video rounded-lg border-2 border-dashed grid place-items-center text-xs font-bold text-muted transition-colors ${drag ? "border-accent text-accent" : "border-line hover:border-violet"}`}>
-            {busy || "+ Rasm qo'shish"}
+            {busy || <span className="text-center leading-tight">+ Rasm qo&apos;shish<br /><span className="text-[10px] font-normal">yoki Ctrl+V</span></span>}
           </button>
         )}
       </div>
       {busy && value.length >= max && <p className="text-xs text-accent font-bold mt-1">{busy}</p>}
       <input ref={input} type="file" accept="image/*" multiple hidden onChange={e => { if (e.target.files) add(e.target.files); e.target.value = ""; }} />
       <p className="text-[11px] text-muted mt-1.5">
-        Skrinshotlarni tashlang yoki tanlang — har biri saytdagi o&apos;lchamga (16:9) moslab kesiladi. Birinchi rasm — muqova.
+        Skrinshotlarni tashlang, tanlang yoki nusxalab <b className="text-white">Ctrl+V</b> bosing — har biri saytdagi o&apos;lchamga (16:9) moslab kesiladi. Birinchi rasm — muqova.
         Yuklangan rasmni to&apos;g&apos;rilash uchun <b className="text-accent">Tahrirlash</b>ni bosing.
       </p>
       {err && <p className="text-lose text-xs font-bold mt-1">{err}</p>}

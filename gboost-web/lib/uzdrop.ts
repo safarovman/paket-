@@ -74,7 +74,12 @@ export const DEPOSIT_CARD = process.env.NEXT_PUBLIC_DEPOSIT_CARD || "8600 0000 0
 export const DEPOSIT_CARD_OWNER = process.env.NEXT_PUBLIC_DEPOSIT_CARD_OWNER || "UZZDROP";
 
 /** Sotuvchilar yozadigan admin Telegram username (@siz) */
-export const TELEGRAM_ADMIN = (process.env.NEXT_PUBLIC_TELEGRAM_ADMIN || "perdeloto").replace(/^@/, "");
+/** Admin nigi saytda ko'rsatilmaydi — aloqa Telegram bot orqali (botLink). Faqat admin paneli uchun ixtiyoriy. */
+export const TELEGRAM_ADMIN = (process.env.NEXT_PUBLIC_TELEGRAM_ADMIN || "").replace(/^@/, "");
+/** Telegram bot (aloqa, to'ldirish). Bazadagi nom useBot() orqali olinadi, bu — zaxira qiymat. */
+export const DEFAULT_BOT = (process.env.NEXT_PUBLIC_TELEGRAM_BOT || "habarlar_bot").replace(/^@/, "");
+export const botLink = (bot: string | null | undefined, start?: string) =>
+  `https://t.me/${(bot || DEFAULT_BOT).replace(/^@/, "")}${start ? `?start=${encodeURIComponent(start)}` : ""}`;
 export const telegramLink = (text: string, username?: string | null) =>
   `https://t.me/${(username || TELEGRAM_ADMIN).replace(/^@/, "")}?text=${encodeURIComponent(text)}`;
 

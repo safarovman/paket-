@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { supabase, errText } from "@/lib/supabase";
 import { useUser } from "@/components/UserProvider";
-import { GAMES, TELEGRAM_ADMIN, game, som, telegramLink, type Account } from "@/lib/uzdrop";
+import { GAMES, botLink, game, som, type Account } from "@/lib/uzdrop";
 import AccountCard from "@/components/AccountCard";
 import ImageCarousel from "@/components/ImageCarousel";
 import AccountBindings from "@/components/AccountBindings";
@@ -12,8 +12,10 @@ import Icon, { GameIcon } from "@/components/Icon";
 import HeroSlider from "@/components/HeroSlider";
 import Olmos from "@/components/Olmos";
 import PageHero, { EmptyState } from "@/components/PageHero";
+import { useBot } from "@/lib/useDeposit";
 
 export default function MarketView({ hero = false }: { hero?: boolean }) {
+  const bot = useBot();
   const params = useSearchParams();
   const { user, profile, refresh } = useUser();
   const [list, setList] = useState<Account[] | null>(null);
@@ -216,10 +218,10 @@ export default function MarketView({ hero = false }: { hero?: boolean }) {
                       <div className="relative rounded-xl border border-accent/40 bg-accent/10 p-3 pr-24 sm:pr-28 overflow-hidden">
                         <img src="/mascot/support.webp" alt="" aria-hidden draggable={false} className="absolute -right-3 -bottom-3 w-28 sm:w-32 h-auto select-none pointer-events-none" />
                         <p className="text-sm">
-                          Qo&apos;shimcha ma&apos;lumot kerak bo&apos;lsa — Telegram orqali adminga murojaat qiling:
-                          {" "}<b className="text-accent">@{TELEGRAM_ADMIN}</b>
+                          Qo&apos;shimcha ma&apos;lumot kerak bo&apos;lsa — Telegram botimiz orqali adminga yozing:
+                          {" "}<b className="text-accent">@{bot}</b>
                         </p>
-                        <a href={telegramLink(`Salom! #${sel.public_no ?? ""} akkaunt haqida savolim bor`)} target="_blank" rel="noopener noreferrer"
+                        <a href={botLink(bot, `acc${sel.public_no ?? ""}`)} target="_blank" rel="noopener noreferrer"
                           className="btn-ghost !py-2 w-full mt-2 gap-2"><Icon name="send" />Telegramda yozish</a>
                       </div>
                     </div>

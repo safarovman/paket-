@@ -2,7 +2,8 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
-import { TELEGRAM_ADMIN, type Profile } from "@/lib/uzdrop";
+import { botLink, type Profile } from "@/lib/uzdrop";
+import { useBot } from "@/lib/useDeposit";
 import Icon from "@/components/Icon";
 
 interface Ban { banned: boolean; kind?: "account" | "ip"; reason?: string | null; }
@@ -55,6 +56,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
 
 /** Bloklangan foydalanuvchi / IP uchun ekran */
 function BanScreen({ ban }: { ban: Ban }) {
+  const bot = useBot();
   const logout = async () => { await supabase.auth.signOut(); window.location.href = "/"; };
   return (
     <div className="min-h-screen grid place-items-center p-4">
@@ -67,7 +69,7 @@ function BanScreen({ ban }: { ban: Ban }) {
             : "Hisobingiz sayt qoidalarini buzgani sababli bloklangan."}
         </p>
         {ban.reason && <p className="mt-3 text-sm"><span className="text-muted">Sabab:</span> <b>{ban.reason}</b></p>}
-        <p className="text-xs text-muted mt-4">Xato deb o&apos;ylasangiz, admin bilan bog&apos;laning: <b className="text-accent">@{TELEGRAM_ADMIN}</b></p>
+        <p className="text-xs text-muted mt-4">Xato deb o&apos;ylasangiz, admin bilan bog&apos;laning: <a href={botLink(bot, "help")} target="_blank" rel="noopener noreferrer" className="font-bold text-accent">@{bot}</a></p>
         {ban.kind === "account" && <button onClick={logout} className="btn-ghost w-full mt-5">Chiqish</button>}
       </div>
     </div>
