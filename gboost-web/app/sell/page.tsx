@@ -3,7 +3,8 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useUser } from "@/components/UserProvider";
-import { COMMISSION, TELEGRAM_ADMIN, telegramLink } from "@/lib/uzdrop";
+import { COMMISSION, botLink } from "@/lib/uzdrop";
+import { useBot } from "@/lib/useDeposit";
 import Icon, { GameIcon } from "@/components/Icon";
 import PageHero, { EmptyState } from "@/components/PageHero";
 
@@ -13,6 +14,7 @@ function Sell() {
   const [quick, setQuick] = useState(params.get("quick") === "1");
   useEffect(() => { setQuick(params.get("quick") === "1"); }, [params]);
   const [copied, setCopied] = useState(false);
+  const bot = useBot();
 
   const who = profile?.email || user?.email || "";
   const message = [
@@ -55,7 +57,7 @@ function Sell() {
         <ol className="space-y-3">
           {[
             ["Tizimga kiring", "Olmoslar aynan shu UzzDrop akkauntingiz balansiga tushadi."],
-            ["Telegramda adminga yozing", `@${TELEGRAM_ADMIN} — tayyor xabar avtomatik ochiladi, bo'sh joylarni to'ldiring.`],
+            ["Telegram botimizga yozing", `@${bot} boti ochiladi — pastdagi tayyor xabarni nusxalab yuboring va skrinshotlarni qo'shing.`],
             ["Skrinshotlar va ma'lumotlarni yuboring", "Rank, skinlar, inventar rasmlari. Login/parolni admin so'raganda berasiz."],
             ["Admin tekshiradi va saytga joylaydi", quick ? "Narx kelishilgach olmoslar darhol balansingizga tushadi." : "E'lon rasmlari bilan bozorda paydo bo'ladi."],
             [quick ? "Olmoslarni ishlating" : "Sotilganda olmos keladi", quick ? "Balansdagi olmoslarga boshqa akkaunt sotib oling." : "Xaridor sotib olishi bilan olmoslar balansingizda."],
@@ -71,7 +73,7 @@ function Sell() {
           <>
             <div className="mt-5 bg-bg border border-line rounded-xl p-3 text-xs text-muted whitespace-pre-line font-mono max-h-48 overflow-y-auto">{message}</div>
             <div className="grid sm:grid-cols-2 gap-2 mt-3">
-              <a href={telegramLink(message)} target="_blank" rel="noopener noreferrer" className={quick ? "btn-accent" : "btn-violet"}>
+              <a href={botLink(bot, "sell")} target="_blank" rel="noopener noreferrer" className={quick ? "btn-accent" : "btn-violet"}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M9.8 15.6 9.4 20c.6 0 .9-.3 1.2-.6l2.9-2.8 6 4.4c1.1.6 1.9.3 2.2-1L24 3.6c.4-1.6-.6-2.3-1.6-1.9L1.1 10c-1.5.6-1.5 1.4-.3 1.8l5.5 1.7L19 5.5c.6-.4 1.1-.2.7.2" /></svg>
                 Telegramda yozish
               </a>

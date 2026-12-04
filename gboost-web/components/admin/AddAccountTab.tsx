@@ -38,7 +38,16 @@ export default function AddAccountTab({ cases, admins, me, myTelegram, busy, aft
   const price = num(f.price), payout = num(f.payout);
   const needSeller = mode !== "site";
   const sellerOk = !needSeller || (seller && seller !== "none");
-  const ok = f.title.trim() && price && price >= 1000 && f.login.trim() && f.password && sellerOk && (mode !== "quick" || payout);
+  // Nima yetishmayotganini ko'rsatish uchun
+  const missing = [
+    !f.title.trim() && "sarlavha",
+    !(price && price >= 1) && "narx",
+    !f.login.trim() && "login",
+    !f.password && "parol",
+    !sellerOk && "sotuvchi ID",
+    mode === "quick" && !payout && "sotuvchiga to'lov",
+  ].filter(Boolean) as string[];
+  const ok = missing.length === 0;
 
   const lookup = async () => {
     const id = num(f.sellerId);
@@ -176,9 +185,12 @@ export default function AddAccountTab({ cases, admins, me, myTelegram, busy, aft
         <div><label className="label">Qo&apos;shimcha (pochta, kod…)</label><input className="input" value={f.extra} onChange={set("extra")} autoComplete="off" /></div>
       </div>
 
-      <button disabled={busy || saving || !ok} className="btn-accent w-full" onClick={save}>
-        {mode === "quick" && payout ? `Joylash va sotuvchiga ${som(payout)} to'lash` : "Saytga joylash"}
-      </button>
+      <div className="sticky bottom-3 z-20 space-y-1.5">
+        {!ok && <p className="text-xs text-center font-bold text-accent bg-bg/90 rounded-lg py-1">To&apos;ldiring: {missing.join(", ")}</p>}
+        <button disabled={busy || saving || !ok} className="btn-accent w-full shadow-2xl" onClick={save}>
+          {saving ? "Joylanmoqda…" : mode === "quick" && payout ? `Joylash va sotuvchiga ${som(payout)} to'lash` : "Saytga joylash"}
+        </button>
+      </div>
     </div>
   );
 }

@@ -2,12 +2,13 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useUser } from "@/components/UserProvider";
-import { TELEGRAM_ADMIN, accNo, som, toSom, telegramLink } from "@/lib/uzdrop";
+import { accNo, botLink, som, toSom } from "@/lib/uzdrop";
+import { useBot } from "@/lib/useDeposit";
 
 /**
  * Xarid / spin / to'ldirishdan keyin chiqadigan oyna.
- * Akkaunt uchun: akkaunt ID (#1024) + maxfiy kod + shu akkauntga mas'ul adminning @telegram'i.
- * Foydalanuvchi aynan o'sha adminga yozadi, admin kodni tekshirib akkauntni beradi.
+ * Akkaunt uchun: akkaunt ID (#1024) + maxfiy kod. Aloqa faqat Telegram bot orqali (admin nigi ko'rsatilmaydi).
+ * Bot kodni adminga yuboradi, admin kodni tekshirib akkauntni bot chatida beradi.
  */
 export default function CodeCard({ code, kind, title, amount, accountId }: {
   code: string; kind: "buy" | "spin" | "deposit"; title?: string; amount?: number; accountId?: string;
@@ -21,7 +22,8 @@ export default function CodeCard({ code, kind, title, amount, accountId }: {
     supabase.rpc("account_contact", { p_account: accountId }).then(({ data }) => data && setContact(data as any));
   }, [accountId]);
 
-  const admin = contact?.admin_telegram || TELEGRAM_ADMIN;
+  const bot = useBot();
+  const link = botLink(bot, `code_${code}`);
   const no = accNo(contact?.public_no);
   const head = kind === "deposit" ? "Balans to'ldirish" : kind === "spin" ? "Spin yutug'i" : "Akkaunt xaridi";
   const msg = [
@@ -50,19 +52,19 @@ export default function CodeCard({ code, kind, title, amount, accountId }: {
       </button>
 
       <div className="mt-4 rounded-xl bg-violet/10 border border-violet/30 p-3">
-        <p className="text-xs text-muted">{kind === "deposit" ? "To'lovni tasdiqlovchi admin" : "Bu akkauntga mas'ul admin"}</p>
-        <p className="text-lg font-black text-violet-light">@{admin}</p>
+        <p className="text-xs text-muted">Admin bilan aloqa — rasmiy Telegram bot</p>
+        <p className="text-lg font-black text-violet-light">@{bot}</p>
       </div>
 
       <ol className="text-left text-xs text-muted mt-4 space-y-1.5 list-decimal pl-5">
-        <li>Pastdagi tugma bilan Telegramda <b className="text-white">@{admin}</b> ga yozing — {no ? "akkaunt ID, " : ""}kod va ID raqamingiz avtomatik qo&apos;shiladi.</li>
+        <li>Pastdagi tugmani bosing — <b className="text-white">@{bot}</b> boti ochiladi va kodingiz adminga avtomatik yuboriladi.</li>
         {kind === "deposit"
           ? <li>To&apos;lov chekini (skrinshot) yuboring. Admin tekshirib balansingizni to&apos;ldiradi.</li>
           : <li>Admin kodni tekshiradi va akkaunt login/parolini Telegramda beradi.</li>}
-        <li>Kodni faqat <b className="text-white">@{admin}</b> ga bering. Boshqa hech kimga bermang — admin sizga o&apos;zi birinchi yozmaydi.</li>
+        <li>Kodni faqat <b className="text-white">@{bot}</b> boti orqali bering. Boshqa hech kimga bermang — admin sizga o&apos;zi birinchi yozmaydi.</li>
       </ol>
       <div className="grid gap-2 mt-4">
-        <a href={telegramLink(msg, admin)} target="_blank" rel="noopener noreferrer" className="btn-accent">@{admin} ga yozish</a>
+        <a href={link} target="_blank" rel="noopener noreferrer" className="btn-accent">Telegram bot orqali yuborish</a>
         <button onClick={copy} className="btn-ghost">{copied ? "Nusxalandi" : "Xabarni nusxalash"}</button>
       </div>
     </div>

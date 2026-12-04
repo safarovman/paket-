@@ -102,7 +102,7 @@ export default function DepositForm({ users, initialId, initialAmount, after, on
         <input className="input" placeholder="Chek raqami, karta oxirgi 4 raqami…" value={note} onChange={e => setNote(e.target.value)} />
       </div>
 
-      <button disabled={busy || !target || !amount || amount < 1000} onClick={submit} className="btn-win w-full">
+      <button disabled={busy || !target || !amount || amount < 1} onClick={submit} className="btn-win w-full">
         {busy ? "…" : target && amount ? `ID ${target.public_id} ga ${som(amount)} qo'shish` : "Foydalanuvchi va summani kiriting"}
       </button>
 

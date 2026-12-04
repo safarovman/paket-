@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { DEPOSIT_CARD, DEPOSIT_CARD_OWNER } from "@/lib/uzdrop";
+import { DEFAULT_BOT, DEPOSIT_CARD, DEPOSIT_CARD_OWNER } from "@/lib/uzdrop";
 
 export interface DepositSettings { enabled: boolean; card: string; owner: string; message: string; }
 
@@ -20,6 +20,12 @@ export function useDepositSettings() {
   };
   useEffect(() => { load(); }, []);
   return { settings: s, reload: load };
+}
+
+/** Telegram bot nomi; ulanmagan bo'lsa ham zaxira nom qaytadi */
+export function useBot(): string {
+  const b = useTelegramBot();
+  return b || DEFAULT_BOT;
 }
 
 /** Telegram bot nomi (admin panelda "Botni ulash" bosilganda saqlanadi) */
