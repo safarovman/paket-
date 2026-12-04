@@ -317,7 +317,13 @@ Deno.serve(async (req) => {
     if (r.ok) await announce(r, "sayt admini");
     return json({ ok: true });
   }
-  // 3) Saytdagi admin: botni ulash / chekni ko'rish
+  // 3) Bazadan ulash: bir martalik kalit (tg_setup_tokens) — faqat baza egasi yarata oladi
+  if (body?.action === "setup_db" && typeof body.token === "string" && body.token.length >= 32) {
+    const { data: okTok } = await sb.rpc("bot_take_setup_token", { p_token: body.token });
+    if (okTok !== true) return json({ error: "kalit noto'g'ri" }, 403);
+    return setup();
+  }
+  // 4) Saytdagi admin: botni ulash / chekni ko'rish
   if (body?.action === "setup" || body?.action === "receipt") {
     if (!(await requireAdmin(req))) return json({ error: "Faqat admin" }, 403);
     if (body.action === "setup") return setup();
