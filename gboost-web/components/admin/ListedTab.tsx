@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { game, som, type Account, type Case } from "@/lib/uzdrop";
+import { GAMES, game, som, type Account, type Case } from "@/lib/uzdrop";
 import ImageUploader from "@/components/ImageUploader";
 import FramePicker from "./FramePicker";
 import BindingsEditor from "./BindingsEditor";
@@ -57,7 +57,8 @@ export default function ListedTab({ accounts, cases, users, admins, adminById, m
               }}>O&apos;chirish</button>
             </div>
           </div>
-          {edit === a.id && <EditForm a={a} busy={busy} onSave={async ({ p_frame, p_bindings, p_origin, ...args }) => {
+          {edit === a.id && <EditForm a={a} busy={busy} onSave={async ({ p_game, p_frame, p_bindings, p_origin, ...args }) => {
+            if (p_game && p_game !== a.game && !(await rpc("admin_set_game", { p_account: a.id, p_game }, "O'yin o'zgartirildi"))) return;
             if ((p_frame ?? "") !== (a.frame ?? "") && !(await rpc("admin_set_frame", { p_account: a.id, p_frame: p_frame || null }, "Ramka saqlandi"))) return;
             if (!(await rpc("admin_set_bindings", { p_account: a.id, p_bindings: p_bindings ?? {}, p_origin: p_origin || null }, "Privyazkalar saqlandi"))) return;
             if (await rpc("admin_update_account", { p_id: a.id, ...args }, "Saqlandi")) setEdit(null);
@@ -70,6 +71,7 @@ export default function ListedTab({ accounts, cases, users, admins, adminById, m
 
 function EditForm({ a, busy, onSave }: { a: Account; busy: boolean; onSave: (args: Record<string, unknown>) => void }) {
   const [f, setF] = useState({ title: a.title, description: a.description ?? "", rank: a.rank ?? "", level: a.level != null ? String(a.level) : "", price: String(a.price) });
+  const [gameId, setGameId] = useState<string>(a.game);
   const [images, setImages] = useState<string[]>(a.images?.length ? a.images : a.image_url ? [a.image_url] : []);
   const [frame, setFrame] = useState<string>(a.frame ?? "");
   const [bindings, setBindings] = useState<Record<string, number>>(a.bindings ?? {});
@@ -77,18 +79,27 @@ function EditForm({ a, busy, onSave }: { a: Account; busy: boolean; onSave: (arg
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
   return (
     <div className="border-t border-line mt-3 pt-3 space-y-3">
-      <div><label className="label">Sarlavha</label><input className="input" value={f.title} onChange={set("title")} /></div>
+      <div className="grid sm:grid-cols-[220px_1fr] gap-3">
+        <div>
+          <label className="label">O&apos;yin</label>
+          <select className={`input ${gameId !== a.game ? "!border-accent" : ""}`} value={gameId} onChange={e => setGameId(e.target.value)}>
+            {GAMES.map(g => <option key={g.id} value={g.id}>{g.icon} {g.name}</option>)}
+          </select>
+          {gameId !== a.game && <p className="text-[11px] text-accent mt-1">{game(a.game).name} → {game(gameId).name} (Saqlashda o&apos;zgaradi)</p>}
+        </div>
+        <div><label className="label">Sarlavha</label><input className="input" value={f.title} onChange={set("title")} /></div>
+      </div>
       <div className="grid grid-cols-3 gap-3">
         <div><label className="label">Rank</label><input className="input" value={f.rank} onChange={set("rank")} /></div>
         <div><label className="label">Level</label><input className="input" inputMode="numeric" value={f.level} onChange={set("level")} /></div>
         <div><label className="label">Narx</label><input className="input" inputMode="numeric" value={f.price} onChange={set("price")} /></div>
       </div>
       <div><label className="label">Tavsif</label><textarea className="input min-h-[70px]" value={f.description} onChange={set("description")} /></div>
-      <div><label className="label">Rasmlar</label><ImageUploader value={images} onChange={setImages} game={a.game} frame={frame || null} /></div>
-      <FramePicker value={frame} onChange={setFrame} game={a.game} />
+      <div><label className="label">Rasmlar</label><ImageUploader value={images} onChange={setImages} game={gameId} frame={frame || null} /></div>
+      <FramePicker value={frame} onChange={setFrame} game={gameId} />
       <BindingsEditor value={bindings} origin={origin} onChange={setBindings} onOrigin={setOrigin} />
       <button disabled={busy || !f.title.trim() || !num(f.price)} className="btn-accent w-full" onClick={() => onSave({
-        p_title: f.title, p_description: f.description, p_rank: f.rank, p_level: num(f.level), p_price: num(f.price), p_images: images, p_frame: frame, p_bindings: bindings, p_origin: origin,
+        p_game: gameId, p_title: f.title, p_description: f.description, p_rank: f.rank, p_level: num(f.level), p_price: num(f.price), p_images: images, p_frame: frame, p_bindings: bindings, p_origin: origin,
       })}>Saqlash</button>
     </div>
   );
