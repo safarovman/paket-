@@ -12,7 +12,6 @@ import Olmos from "@/components/Olmos";
 const NAV = [
   { href: "/", label: "Akkauntlar", icon: "cart" },
   { href: "/auction", label: "Auksion", icon: "gavel" },
-  { href: "/sell",   label: "Sotish",     icon: "coins" },
   { href: "/wallet", label: "Balans",     icon: "wallet" },
   { href: "/orders", label: "Arizalar",   icon: "inbox" },
   { href: "/case",   label: "Spin",       icon: "dice", soon: true },

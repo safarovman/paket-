@@ -242,7 +242,7 @@ export default function ProfilePage() {
         </div>
       ))}
 
-      {tab === "mine" && (mine.length === 0 ? empty("Sizda e'lonlar yo'q.", "/sell", "Akkaunt sotish") : (
+      {tab === "mine" && (mine.length === 0 ? empty("Sizda e'lonlar yo'q.", "/market", "Akkauntlar") : (
         <div className="space-y-2">
           {mine.map(a => {
             const st = STATUS[a.status] ?? STATUS.pending;
