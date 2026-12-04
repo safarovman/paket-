@@ -4,7 +4,7 @@ import clsx from "clsx";
 import { supabase, errText } from "@/lib/supabase";
 import { useUser } from "@/components/UserProvider";
 import { som, ago, num, toSom, OLMOS_RATE, PAY_METHODS, TELEGRAM_ADMIN, telegramLink } from "@/lib/uzdrop";
-import { useDepositSettings } from "@/lib/useDeposit";
+import { useDepositSettings, useTelegramBot } from "@/lib/useDeposit";
 import LoginCta from "@/components/profile/LoginCta";
 import CodeCard from "@/components/CodeCard";
 import Icon from "@/components/Icon";
@@ -38,6 +38,22 @@ export default function WalletPage() {
   const [wds, setWds] = useState<Wd[]>([]);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const bot = useTelegramBot();
+
+  // Telegram bot orqali: so'rov yaratiladi va bot shu so'rov kodi bilan ochiladi
+  const viaBot = async () => {
+    setMsg(null);
+    if (!bot) return;
+    if (amount < 1) return setMsg({ ok: false, t: "Minimal summa 1 olmos" });
+    setBusy(true);
+    const { data, error } = await supabase.rpc("request_deposit", { p_amount: amount, p_method: "telegram", p_note: null });
+    setBusy(false);
+    if (error) return setMsg({ ok: false, t: errText(error) });
+    load();
+    const link = `https://t.me/${bot}?start=${encodeURIComponent(String(data))}`;
+    setMsg({ ok: true, t: `So'rov ${data} yaratildi. Telegram ochilmasa, @${bot} botiga kiring va START bosing.` });
+    window.location.href = link;
+  };
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const { settings: dep } = useDepositSettings();
   const DEPOSIT_CARD = dep?.card ?? "…";
@@ -101,7 +117,7 @@ export default function WalletPage() {
       {(
         <div className="grid md:grid-cols-2 gap-4">
           <div className="panel p-5 space-y-4">
-            <p className="label">Admin orqali to&apos;ldirish (hozir ishlaydi)</p>
+            <p className="label">Balansni to&apos;ldirish</p>
             <div>
               <label className="label">Necha olmos kerak?</label>
               <input className="input text-lg font-black" inputMode="numeric" value={fmtInput(amount)}
@@ -123,14 +139,33 @@ export default function WalletPage() {
               <p className="text-xs text-muted">Sizning ID raqamingiz</p>
               <p className="text-3xl font-black text-accent">{profile?.public_id ?? "—"}</p>
             </div>
-            <ol className="text-xs text-muted space-y-1.5 list-decimal pl-5">
-              <li>Tugmani bosing — Telegramda <b className="text-white">@{TELEGRAM_ADMIN}</b> ga ID va summa bilan xabar ochiladi.</li>
-              <li>Admin to&apos;lov uchun karta raqamini beradi. To&apos;lab, chekni yuboring.</li>
-              <li>Admin tasdiqlashi bilan olmoslar balansingizda ko&apos;rinadi.</li>
-            </ol>
-            <a href={telegramLink(`Balans to'ldirmoqchiman\nMening UzzDrop ID: ${profile?.public_id ?? ""}\nOlmos: ${som(amount)} (${toSom(amount)})`)}
-              target="_blank" rel="noopener noreferrer" className="btn-accent w-full">Telegramda adminga yozish</a>
-            <p className="text-[11px] text-muted"><Icon name="alert" className="w-3.5 h-3.5 mr-1 text-accent" />Faqat <b className="text-white">@{TELEGRAM_ADMIN}</b> ga to&apos;lang. Boshqa &quot;admin&quot;larga ishonmang — admin sizga birinchi yozmaydi.</p>
+            {bot ? (
+              <>
+                <ol className="text-xs text-muted space-y-1.5 list-decimal pl-5">
+                  <li>Tugmani bosing — <b className="text-white">@{bot}</b> boti ochiladi va karta raqamini beradi.</li>
+                  <li>Aynan <b className="text-accent">{toSom(amount)}</b> o&apos;tkazing va chekni botga yuboring.</li>
+                  <li>Admin chekni tekshirib tasdiqlagach, olmoslar balansingizga tushadi (bot o&apos;zi tasdiqlamaydi).</li>
+                </ol>
+                <button onClick={viaBot} disabled={busy || amount < 1} className="btn-accent w-full gap-2">
+                  <Icon name="send" />{busy ? "…" : "Telegram bot orqali to'ldirish"}
+                </button>
+                <a href={telegramLink(`Balans to'ldirmoqchiman\nMening UzzDrop ID: ${profile?.public_id ?? ""}\nOlmos: ${som(amount)} (${toSom(amount)})`)}
+                  target="_blank" rel="noopener noreferrer" className="block text-center text-xs text-muted hover:text-white">
+                  Bot ishlamasa — <b>@{TELEGRAM_ADMIN}</b> ga yozing
+                </a>
+              </>
+            ) : (
+              <>
+                <ol className="text-xs text-muted space-y-1.5 list-decimal pl-5">
+                  <li>Tugmani bosing — Telegramda <b className="text-white">@{TELEGRAM_ADMIN}</b> ga ID va summa bilan xabar ochiladi.</li>
+                  <li>Admin to&apos;lov uchun karta raqamini beradi. To&apos;lab, chekni yuboring.</li>
+                  <li>Admin tasdiqlashi bilan olmoslar balansingizda ko&apos;rinadi.</li>
+                </ol>
+                <a href={telegramLink(`Balans to'ldirmoqchiman\nMening UzzDrop ID: ${profile?.public_id ?? ""}\nOlmos: ${som(amount)} (${toSom(amount)})`)}
+                  target="_blank" rel="noopener noreferrer" className="btn-accent w-full">Telegramda adminga yozish</a>
+              </>
+            )}
+            <p className="text-[11px] text-muted"><Icon name="alert" className="w-3.5 h-3.5 mr-1 text-accent" />Faqat UzzDrop boti yoki <b className="text-white">@{TELEGRAM_ADMIN}</b> bilan ishlang. Boshqa &quot;admin&quot;larga ishonmang — admin sizga birinchi yozmaydi.</p>
           </div>
 
           <div className="panel p-5 space-y-3">
