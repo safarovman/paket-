@@ -19,6 +19,7 @@ import UserHistory from "@/components/admin/UserHistory";
 import BansTab from "@/components/admin/BansTab";
 import OrdersTab from "@/components/admin/OrdersTab";
 import Link from "next/link";
+import ReceiptButton from "@/components/admin/ReceiptButton";
 
 type Tab = "orders" | "code" | "activity" | "stats" | "deposits" | "withdrawals" | "add" | "listed" | "auctions" | "cases" | "users" | "bans" | "settings";
 const TABS: { id: Tab; label: string }[] = [
@@ -36,7 +37,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "settings",    label: "⚙️ Sozlamalar" },
 ];
 
-interface Deposit { id: string; code: string | null; card_last4?: string | null; user_id: string; amount: number; method: string; note: string | null; created_at: string; }
+interface Deposit { id: string; code: string | null; card_last4?: string | null; user_id: string; amount: number; method: string; note: string | null; created_at: string; som?: number | null; receipt_at?: string | null; tg_chat_id?: number | null; }
 interface Withdrawal { id: string; user_id: string; amount: number; card: string; created_at: string; }
 
 export default function AdminPage() {
@@ -185,7 +186,11 @@ export default function AdminPage() {
                   {d.code && <span className="font-mono font-black text-sm select-all">{d.code}</span>}
                   <span className="chip bg-panel2 text-muted uppercase">{d.method}</span>
                   {d.card_last4 && <span className="chip bg-violet/20 text-violet-light">karta •••• {d.card_last4}</span>}
+                  {d.som ? <span className="chip bg-accent/15 text-accent">{d.som.toLocaleString("ru-RU")} so&apos;m</span> : null}
+                  {d.tg_chat_id ? <span className="chip bg-[#229ED9]/20 text-[#5FC2F0]">Telegram bot</span> : null}
+                  {d.tg_chat_id && !d.receipt_at && <span className="chip bg-panel2 text-muted">chek hali kelmagan</span>}
                 </div>
+                {d.receipt_at && <div className="flex items-center gap-2"><ReceiptButton id={d.id} /><span className="text-[11px] text-muted">chek: {dt(d.receipt_at)}</span></div>}
                 <UserLine u={byId[d.user_id]} />
                 {d.note && <p className="text-xs text-muted break-words">📝 {d.note}</p>}
                 <p className="text-[11px] text-muted">{dt(d.created_at)}</p>

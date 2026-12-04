@@ -32,8 +32,9 @@ export default function TelegramBotCard() {
     <div className="panel p-5 space-y-3">
       <p className="font-black uppercase text-sm">Telegram bot orqali to&apos;ldirish</p>
       <p className="text-xs text-muted">
-        Foydalanuvchi saytda olmos miqdorini tanlaydi → bot karta raqamini beradi → foydalanuvchi chekni botga yuboradi →
-        chek sizga <b className="text-white">Tasdiqlash / Rad etish</b> tugmalari bilan keladi. Balans faqat siz tasdiqlaganingizda to&apos;ldiriladi.
+        Botda: Hisob to&apos;ldirish → ID → &quot;Bu aniq sizmi?&quot; → summa → karta → chek. Chek sizga Telegramda
+        <b className="text-white"> Tasdiqlash / Rad etish</b> tugmalari bilan va bu yerda (To&apos;ldirish bo&apos;limi) keladi.
+        Balans faqat siz tasdiqlaganingizda to&apos;ldiriladi, foydalanuvchiga natija botda boradi.
       </p>
       <div className="rounded-xl bg-bg border border-line px-4 py-3 text-sm">
         Holat: {name
