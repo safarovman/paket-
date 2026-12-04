@@ -13,14 +13,14 @@ type Target = { public_id: number; username: string | null; telegram: string | n
  * Telegram orqali to'ldirish: admin foydalanuvchini ID bo'yicha tanlaydi, summani kiritadi →
  * admin_manual_deposit (deposits yozuvi yaratiladi — statistikada hisoblanadi).
  */
-export default function DepositForm({ users, initialId, after, onClose }: {
-  users: ProfileRow[]; initialId?: number | null;
+export default function DepositForm({ users, initialId, initialAmount, after, onClose }: {
+  users: ProfileRow[]; initialId?: number | null; initialAmount?: number | null;
   after: (ok: boolean, text: string) => Promise<void>; onClose?: () => void;
 }) {
   const [idText, setIdText] = useState(initialId ? String(initialId) : "");
   const [target, setTarget] = useState<Target | null>(null);
   const [lookErr, setLookErr] = useState("");
-  const [amount, setAmount] = useState<number | null>(null);
+  const [amount, setAmount] = useState<number | null>(initialAmount ?? null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ code: string; balance: number } | null>(null);
@@ -61,7 +61,7 @@ export default function DepositForm({ users, initialId, after, onClose }: {
     <div className="panel p-5 space-y-3 border-win/40">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="font-black uppercase">💰 Telegram orqali to&apos;ldirish</p>
+          <p className="font-black uppercase">Balansni to&apos;ldirish</p>
           <p className="text-xs text-muted">Foydalanuvchi Telegramda to&apos;lov chekini yuborgach, uning ID raqami va summani kiriting.</p>
         </div>
         {onClose && <button className="text-muted hover:text-white text-sm" onClick={onClose}>✕</button>}

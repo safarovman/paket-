@@ -3,7 +3,8 @@
 // Foydalanuvchi:  ➕ Hisob to'ldirish → UzzDrop ID → "Bu aniq sizmi?" → summa (so'm) → "Barcha ilovalardan"
 //                 → karta ma'lumoti → chek (rasm/fayl) → "Admin tasdiqlashini kuting"
 // Admin:          chek Telegramga (✅ Tasdiqlash / ❌ Rad etish / 🗑 O'chirish) va admin panelga keladi.
-//                 Balans FAQAT admin tasdiqlaganda to'ldiriladi — bot o'zi hech qachon pul qo'shmaydi.
+//                 "Tasdiqlash" balansni TO'LDIRMAYDI — admin admin panelda ID ni yozib o'zi to'ldiradi,
+//                 shunda foydalanuvchiga botda "Hisobingiz to'ldirildi" xabari boradi.
 //
 // Xavfsizlik:
 //  - Telegram so'rovlari maxfiy sarlavha bilan tekshiriladi (service-role kalitidan HMAC, hech qayerda saqlanmaydi).
@@ -18,7 +19,8 @@ const URL_ = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
-const ADMINS = (Deno.env.get("TELEGRAM_ADMIN_CHAT_IDS") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+// Asosiy adminlar (secret) — karta, adminlar va eslatmalarni boshqaradi
+const OWNERS = (Deno.env.get("TELEGRAM_ADMIN_CHAT_IDS") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 const RATE = 847;            // 1 olmos = 847 so'm
 const MIN = 10_000, MAX = 10_000_000; // so'm
 const SITE = "https://uzdrop.ogiloyadirova.workers.dev";
@@ -61,8 +63,23 @@ const idsKb = (ids: number[]) => ({
 });
 const cancelKb = { keyboard: [[{ text: B_CANCEL }]], resize_keyboard: true };
 
+// ---------- Adminlar ----------
+const isOwner = (id: number | string) => OWNERS.includes(String(id));
+async function extraAdmins(): Promise<{ chat_id: number; name: string | null }[]> {
+  const { data } = await sb.from("tg_admins").select("chat_id,name").order("created_at");
+  return (data ?? []) as { chat_id: number; name: string | null }[];
+}
+async function allAdmins(): Promise<string[]> {
+  return [...new Set([...OWNERS, ...(await extraAdmins()).map((a) => String(a.chat_id))])];
+}
+async function isAdmin(id: number | string) {
+  if (isOwner(id)) return true;
+  const { data } = await sb.from("tg_admins").select("chat_id").eq("chat_id", Number(id)).maybeSingle();
+  return !!data;
+}
+
 // ---------- Suhbat holati ----------
-type Sess = { chat_id: number; step: string; profile_id: string | null; som: number | null; known_ids: number[] };
+type Sess = { chat_id: number; step: string; profile_id: string | null; som: number | null; known_ids: number[]; draft?: Record<string, any> | null };
 async function getSess(chat: number): Promise<Sess> {
   const { data } = await sb.from("tg_sessions").select("*").eq("chat_id", chat).maybeSingle();
   return (data as Sess) ?? { chat_id: chat, step: "idle", profile_id: null, som: null, known_ids: [] };
@@ -170,7 +187,7 @@ async function onReceipt(chat: number, from: Record<string, any>, fileId: string
     { text: "❌ Rad etish", callback_data: `no:${r.id}` },
   ]] };
   const msgs: { chat: string; msg: number }[] = [];
-  for (const a of ADMINS) {
+  for (const a of await allAdmins()) {
     const res = await tg(isPhoto ? "sendPhoto" : "sendDocument", {
       chat_id: a, [isPhoto ? "photo" : "document"]: fileId, caption, parse_mode: "HTML", reply_markup: kb,
     });
@@ -182,23 +199,36 @@ async function onReceipt(chat: number, from: Record<string, any>, fileId: string
 }
 
 // ---------- Natijani foydalanuvchiga va adminlarga ----------
-async function announce(r: Record<string, any>, by: string) {
-  const ok = r.status === "approved";
+// kind: "approved" — Telegramda tasdiqlandi (balans hali to'ldirilmagan)
+//       "credited" — admin panelda balans to'ldirildi
+//       "rejected" — rad etildi
+async function announce(r: Record<string, any>, kind: "approved" | "credited" | "rejected", by: string) {
   if (r.chat) {
-    await send(r.chat, ok
-      ? `✅ <b>Hisobingizni admin ko'rib tasdiqladi!</b>\n\n💎 +${grp(r.amount)} olmos hisobingizga qo'shildi.\n💼 Balans: <b>${grp(r.balance ?? 0)} olmos</b>`
-      : `❌ <b>Uzr, sizda muammolar borligi uchun hisobingizni to'ldira olmadik.</b>\n\n🔖 So'rov: <code>${esc(r.code)}</code>\nSavollar bo'lsa: @${SUPPORT}`,
-      { reply_markup: mainKb });
+    const text = kind === "credited"
+      ? `✅ <b>Hisobingiz to'ldirildi!</b>\n\n💎 +${grp(r.amount)} olmos hisobingizga qo'shildi.\n💼 Balans: <b>${grp(r.balance ?? 0)} olmos</b>`
+      : kind === "approved"
+        ? `✅ <b>Hisobingizni admin ko'rib tasdiqladi!</b>\n\n💎 ${grp(r.amount)} olmos tez orada hisobingizga qo'shiladi — qo'shilganda shu yerga xabar keladi.`
+        : `❌ <b>Uzr, sizda muammolar borligi uchun hisobingizni to'ldira olmadik.</b>\n\n🔖 So'rov: <code>${esc(r.code)}</code>\nSavollar bo'lsa: @${SUPPORT}`;
+    await send(r.chat, text, { reply_markup: mainKb });
   }
-  // Barcha adminlardagi chek xabarini yangilash: natija + 🗑 o'chirish tugmasi
+  const label = kind === "credited" ? `💎 Balans to'ldirildi — ${by}` : kind === "approved" ? `✅ Tasdiqlandi — ${by}` : `❌ Rad etildi — ${by}`;
   for (const m of (r.admin_msgs ?? []) as { chat: string; msg: number }[]) {
     await tg("editMessageReplyMarkup", {
       chat_id: m.chat, message_id: m.msg,
       reply_markup: { inline_keyboard: [
-        [{ text: ok ? `✅ Tasdiqlandi — ${by}` : `❌ Rad etildi — ${by}`, callback_data: "noop" }],
+        [{ text: label, callback_data: "noop" }],
         [{ text: "🗑 Chekni o'chirish", callback_data: "del" }],
       ] },
     });
+  }
+  // Telegramda tasdiqlanganda adminga eslatma: balansni admin panelda o'zi to'ldiradi
+  if (kind === "approved") {
+    for (const a of await allAdmins()) {
+      await send(a,
+        `📝 <b>Endi balansni to'ldiring</b>\n\nAdmin panel → To'ldirish → ID <code>${esc(r.public_id)}</code>` +
+        `${r.username ? ` (${esc(r.username)})` : ""} ga <b>${grp(r.amount)} olmos</b>` +
+        `${r.som ? ` (${grp(r.som)} so'm)` : ""}.\n🔖 <code>${esc(r.code)}</code>`);
+    }
   }
 }
 
@@ -216,7 +246,8 @@ async function onCallback(q: Record<string, any>) {
 
   // Admin tugmalari
   const fromId = String(q.from?.id ?? "");
-  if (!ADMINS.includes(fromId)) return ack("Faqat admin uchun", true);
+  if (data.startsWith("a:") && chat) return onAdminCallback(q, data, chat, ack);
+  if (!(await isAdmin(fromId))) return ack("Faqat admin uchun", true);
   if (data === "del" && chat) {
     const res = await tg("deleteMessage", { chat_id: chat, message_id: q.message.message_id });
     return ack(res?.ok ? "Chek o'chirildi" : "48 soatdan eski xabarni bot o'chira olmaydi — qo'lda o'chiring", !res?.ok);
@@ -230,14 +261,24 @@ async function onCallback(q: Record<string, any>) {
     await ack(r.error === "closed" ? `Allaqachon ko'rib chiqilgan (${r.status === "approved" ? "tasdiqlangan" : "rad etilgan"})` : "Xatolik", true);
     return;
   }
-  await ack(act === "ok" ? "Tasdiqlandi ✅" : "Rad etildi ❌");
-  return announce(r, by);
+  await ack(act === "ok" ? "Tasdiqlandi ✅ — balansni admin panelda to'ldiring" : "Rad etildi ❌");
+  return announce(r, act === "ok" ? "approved" : "rejected", by);
 }
 
 // ---------- Xabarlar ----------
 async function onMessage(m: Record<string, any>) {
   const chat = m.chat.id as number;
   const text = String(m.text ?? "").trim();
+  const s0 = await getSess(chat);
+  // Admin qadamlari (karta, admin qo'shish, eslatma) — oddiy oqimdan oldin
+  if (s0.step.startsWith("adm_") && await isAdmin(chat)) {
+    if (text === "/cancel" || text === B_CANCEL) { await setSess(chat, { step: "idle", draft: null }); return adminMenu(chat); }
+    return onAdminStep(chat, s0, m, text);
+  }
+  if (text === "/admin") return (await isAdmin(chat)) ? adminMenu(chat) : send(chat, "Bu buyruq faqat adminlar uchun.");
+  if (s0.chat_id && (!s0.step || s0.step === "idle") && m.from) {
+    await sb.from("tg_sessions").upsert({ chat_id: chat, first_name: m.from.first_name ?? null, tg_username: m.from.username ?? null, updated_at: new Date().toISOString() });
+  }
   if (m.photo?.length) return onReceipt(chat, m.from ?? {}, m.photo[m.photo.length - 1].file_id, true);
   if (m.document?.file_id) return onReceipt(chat, m.from ?? {}, m.document.file_id, false);
   if (text.startsWith("/start")) {
@@ -254,6 +295,155 @@ async function onMessage(m: Record<string, any>) {
   if (s.step === "ask_sum") return onSum(chat, text);
   if (s.step === "receipt") return send(chat, "📎 To'lov chekini <b>rasm</b> yoki <b>fayl</b> qilib yuboring.");
   return send(chat, `Hisobni to'ldirish uchun <b>${B_TOPUP}</b> tugmasini bosing.`, { reply_markup: mainKb });
+}
+
+// ---------- Telegram admin paneli (/admin) ----------
+const back = [{ text: "⬅️ Menyu", callback_data: "a:menu" }];
+
+async function adminMenu(chat: number, editMsg?: number) {
+  const { data } = await sb.rpc("bot_stats");
+  const st = (data ?? {}) as Record<string, number>;
+  const owner = isOwner(chat);
+  const text =
+    `🛠 <b>UzzDrop admin paneli</b>\n\n` +
+    `👥 Bot foydalanuvchilari: <b>${st.users ?? 0}</b>${st.blocked ? ` (bloklagan: ${st.blocked})` : ""}\n` +
+    `⏳ Tasdiq kutayotgan cheklar: <b>${st.pending ?? 0}</b>\n` +
+    `📝 Tasdiqlangan, balansi to'ldirilmagan: <b>${st.uncredited ?? 0}</b>` +
+    (owner ? "" : `\n\n<i>Siz admin sifatida cheklarni tasdiqlaysiz. Karta va adminlarni asosiy admin boshqaradi.</i>`);
+  const kb = { inline_keyboard: owner ? [
+    [{ text: "💳 Karta", callback_data: "a:card" }, { text: "👮 Adminlar", callback_data: "a:admins" }],
+    [{ text: "📢 Eslatma yuborish", callback_data: "a:bc" }],
+    [{ text: "🔄 Yangilash", callback_data: "a:menu" }],
+  ] : [[{ text: "🔄 Yangilash", callback_data: "a:menu" }]] };
+  if (editMsg) return tg("editMessageText", { chat_id: chat, message_id: editMsg, text, parse_mode: "HTML", reply_markup: kb });
+  return send(chat, text, { reply_markup: kb });
+}
+
+async function onAdminCallback(q: Record<string, any>, data: string, chat: number, ack: (t?: string, a?: boolean) => Promise<unknown>) {
+  if (!(await isAdmin(chat))) return ack("Faqat admin uchun", true);
+  const msg = q.message?.message_id as number;
+  const owner = isOwner(chat);
+  if (data === "a:menu") { await ack(); await setSess(chat, { step: "idle", draft: null }); return adminMenu(chat, msg); }
+  if (!owner) return ack("Faqat asosiy admin", true);
+
+  if (data === "a:card") {
+    await ack();
+    const { data: c } = await sb.rpc("bot_get_card");
+    const v = (c ?? {}) as Record<string, any>;
+    return tg("editMessageText", { chat_id: chat, message_id: msg, parse_mode: "HTML",
+      text: `💳 <b>To'lov kartasi</b>\n\nKarta: ${v.card ? `<code>${esc(card4(v.card))}</code>` : "<i>kiritilmagan</i>"}\nEgasi: ${esc(v.owner || "—")}\nTo'ldirish: ${v.enabled === false ? "⏸ to'xtatilgan" : "🟢 yoqilgan"}`,
+      reply_markup: { inline_keyboard: [[{ text: "✏️ Kartani o'zgartirish", callback_data: "a:card_edit" }], back] } });
+  }
+  if (data === "a:card_edit") {
+    await ack(); await setSess(chat, { step: "adm_card", draft: null });
+    return send(chat, "💳 Yangi karta raqamini kiriting (16 raqam)…", { reply_markup: cancelKb });
+  }
+  if (data === "a:admins") {
+    await ack();
+    const list = await extraAdmins();
+    const rows = list.map((a) => [{ text: `❌ ${a.name ?? ""} ${a.chat_id}`.trim(), callback_data: `a:del:${a.chat_id}` }]);
+    return tg("editMessageText", { chat_id: chat, message_id: msg, parse_mode: "HTML",
+      text: `👮 <b>Adminlar</b>\n\nAsosiy: ${OWNERS.map((o) => `<code>${esc(o)}</code>`).join(", ")}\n` +
+        (list.length ? `Qo'shilganlar (o'chirish uchun bosing):` : `Qo'shilgan admin yo'q.`),
+      reply_markup: { inline_keyboard: [...rows, [{ text: "➕ Admin qo'shish", callback_data: "a:add" }], back] } });
+  }
+  if (data === "a:add") {
+    await ack(); await setSess(chat, { step: "adm_add", draft: null });
+    return send(chat,
+      "➕ Yangi adminning <b>Telegram ID</b> raqamini yuboring (masalan <code>123456789</code>), xohlasangiz yoniga ismini yozing.\n\n" +
+      "<i>ID ni bilish: u odam @userinfobot ga yozadi. U avval shu botga /start bosgan bo'lishi kerak.</i>", { reply_markup: cancelKb });
+  }
+  if (data.startsWith("a:del:")) {
+    const id = Number(data.slice(6));
+    await sb.from("tg_admins").delete().eq("chat_id", id);
+    await ack("Admin o'chirildi");
+    await send(id, "ℹ️ Siz UzzDrop botida endi admin emassiz.").catch(() => null);
+    return onAdminCallback(q, "a:admins", chat, async () => null);
+  }
+  if (data === "a:bc") {
+    await ack(); await setSess(chat, { step: "adm_bc", draft: null });
+    return send(chat, "📢 Barcha foydalanuvchilarga yuboriladigan <b>eslatma/postni</b> yuboring (matn, rasm yoki video — izohi bilan).\n\nAvval ko'rinishini ko'rsataman, keyin tasdiqlaysiz.", { reply_markup: cancelKb });
+  }
+  if (data === "a:bc_send") {
+    const s = await getSess(chat);
+    const d = s.draft as Record<string, any> | null;
+    if (s.step !== "adm_bc_confirm" || !d?.message_id) return ack("Eslatma topilmadi", true);
+    await ack("Yuborilmoqda…");
+    await setSess(chat, { step: "idle", draft: null });
+    await tg("editMessageReplyMarkup", { chat_id: chat, message_id: msg, reply_markup: { inline_keyboard: [] } });
+    const job = broadcast(chat, d.message_id);
+    // @ts-ignore — Supabase Edge Runtime: javobdan keyin ham ishlashda davom etadi
+    if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(job); else await job;
+    return send(chat, "📤 Eslatma yuborilmoqda… Tugagach hisobot keladi.", { reply_markup: mainKb });
+  }
+  if (data === "a:bc_cancel") {
+    await ack("Bekor qilindi"); await setSess(chat, { step: "idle", draft: null });
+    await tg("editMessageReplyMarkup", { chat_id: chat, message_id: msg, reply_markup: { inline_keyboard: [] } });
+    return adminMenu(chat);
+  }
+  return ack();
+}
+
+async function onAdminStep(chat: number, s: Sess, m: Record<string, any>, text: string) {
+  if (s.step === "adm_card") {
+    const c = text.replace(/\D/g, "");
+    if (c.length !== 16) return send(chat, "❗ Karta 16 ta raqamdan iborat bo'lishi kerak. Qaytadan kiriting…");
+    await setSess(chat, { step: "adm_owner", draft: { card: c } });
+    return send(chat, `💳 <code>${esc(card4(c))}</code>\n\nKarta egasining ismini kiriting (masalan: ALI VALIYEV)…`);
+  }
+  if (s.step === "adm_owner") {
+    const card = (s.draft as Record<string, any> | null)?.card;
+    const { data } = await sb.rpc("bot_set_card", { p_card: card, p_owner: text.slice(0, 60) });
+    await setSess(chat, { step: "idle", draft: null });
+    if (!(data as Record<string, any>)?.ok) return send(chat, "⚠️ Kartani saqlab bo'lmadi.", { reply_markup: mainKb });
+    await send(chat, `✅ Karta saqlandi: <code>${esc(card4(card))}</code> — ${esc(text.slice(0, 60))}\nEndi bot va sayt shu kartani ko'rsatadi.`, { reply_markup: mainKb });
+    return adminMenu(chat);
+  }
+  if (s.step === "adm_add") {
+    const mm = text.match(/^(-?\d{5,15})\s*(.*)$/);
+    if (!mm) return send(chat, "❗ Telegram ID faqat raqamlardan iborat. Qaytadan yuboring…");
+    const id = Number(mm[1]);
+    if (isOwner(id)) { await setSess(chat, { step: "idle" }); return send(chat, "Bu asosiy admin.", { reply_markup: mainKb }); }
+    await sb.from("tg_admins").upsert({ chat_id: id, name: mm[2]?.slice(0, 40) || null, added_by: chat });
+    await setSess(chat, { step: "idle", draft: null });
+    const hi = await send(id, "👮 Siz <b>UzzDrop</b> botida admin qilindingiz.\nTo'lov cheklari shu yerga keladi — ✅ Tasdiqlash / ❌ Rad etish tugmalari bilan.\n/admin — admin paneli.");
+    await send(chat, hi?.ok
+      ? `✅ Admin qo'shildi: <code>${id}</code>${mm[2] ? ` (${esc(mm[2])})` : ""}`
+      : `✅ Admin qo'shildi: <code>${id}</code>\n⚠️ Unga xabar bormadi — u botga /start bosishi kerak, aks holda cheklar unga kelmaydi.`, { reply_markup: mainKb });
+    return adminMenu(chat);
+  }
+  if (s.step === "adm_bc") {
+    if (!m.message_id || (!text && !m.photo && !m.video && !m.document && !m.animation)) return send(chat, "Matn yoki rasm yuboring…");
+    await setSess(chat, { step: "adm_bc_confirm", draft: { message_id: m.message_id } });
+    const { data } = await sb.rpc("bot_stats");
+    await send(chat, "👇 <b>Ko'rinishi:</b>", { reply_markup: { remove_keyboard: true } });
+    await tg("copyMessage", { chat_id: chat, from_chat_id: chat, message_id: m.message_id });
+    return send(chat, `Shu eslatma <b>${(data as Record<string, number>)?.users ?? 0}</b> ta foydalanuvchiga yuborilsinmi?`, {
+      reply_markup: { inline_keyboard: [[{ text: "✅ Yuborish", callback_data: "a:bc_send" }, { text: "❌ Bekor qilish", callback_data: "a:bc_cancel" }]] } });
+  }
+  await setSess(chat, { step: "idle", draft: null });
+  return adminMenu(chat);
+}
+
+// Eslatmani hammaga yuborish (Telegram limiti: ~25 xabar/soniya)
+async function broadcast(fromChat: number, messageId: number) {
+  let sent = 0, failed = 0, blocked = 0, from = 0;
+  for (;;) {
+    const { data } = await sb.from("tg_sessions").select("chat_id").eq("blocked", false).order("chat_id").range(from, from + 499);
+    const rows = (data ?? []) as { chat_id: number }[];
+    if (!rows.length) break;
+    for (const r of rows) {
+      const res = await tg("copyMessage", { chat_id: r.chat_id, from_chat_id: fromChat, message_id: messageId });
+      if (res?.ok) sent++;
+      else if (res?.error_code === 403) { blocked++; await sb.from("tg_sessions").update({ blocked: true }).eq("chat_id", r.chat_id); }
+      else if (res?.error_code === 429) { await new Promise((ok) => setTimeout(ok, ((res.parameters?.retry_after ?? 3) + 1) * 1000)); failed++; }
+      else failed++;
+      await new Promise((ok) => setTimeout(ok, 40));
+    }
+    if (rows.length < 500) break;
+    from += 500;
+  }
+  await send(fromChat, `📢 <b>Eslatma yuborildi</b>\n\n✅ Yetkazildi: ${sent}\n🚫 Botni bloklagan: ${blocked}\n⚠️ Xato: ${failed}`);
 }
 
 // ---------- Saytdan keladigan so'rovlar ----------
@@ -275,9 +465,13 @@ async function setup() {
   });
   if (!hook?.ok) return json({ error: "Webhook o'rnatilmadi: " + (hook?.description ?? "") }, 400);
   await tg("setMyCommands", { commands: [{ command: "start", description: "Hisobni to'ldirish" }] });
+  for (const o of OWNERS) {
+    await tg("setMyCommands", { scope: { type: "chat", chat_id: Number(o) }, commands: [
+      { command: "start", description: "Hisobni to'ldirish" }, { command: "admin", description: "Admin paneli" }] });
+  }
   await tg("setMyDescription", { description: "UzzDrop — o'yin akkauntlari savdosi. Bu bot orqali saytdagi hisobingizni olmos bilan to'ldirasiz." });
   await sb.rpc("bot_set_info", { p_username: me.result.username });
-  return json({ ok: true, username: me.result.username, admins: ADMINS.length });
+  return json({ ok: true, username: me.result.username, admins: (await allAdmins()).length });
 }
 
 async function receipt(id: string) {
@@ -314,7 +508,7 @@ Deno.serve(async (req) => {
   if (body?.action === "notify" && typeof body.id === "string" && /^[0-9a-f-]{36}$/i.test(body.id)) {
     const { data } = await sb.rpc("bot_take_notify", { p_id: body.id });
     const r = (data ?? {}) as Record<string, any>;
-    if (r.ok) await announce(r, "sayt admini");
+    if (r.ok) await announce(r, r.status === "approved" ? "credited" : "rejected", "admin panel");
     return json({ ok: true });
   }
   // 3) Bazadan ulash: bir martalik kalit (tg_setup_tokens) — faqat baza egasi yarata oladi

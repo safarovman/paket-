@@ -37,7 +37,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "settings",    label: "⚙️ Sozlamalar" },
 ];
 
-interface Deposit { id: string; code: string | null; card_last4?: string | null; user_id: string; amount: number; method: string; note: string | null; created_at: string; som?: number | null; receipt_at?: string | null; tg_chat_id?: number | null; }
+interface Deposit { id: string; code: string | null; card_last4?: string | null; user_id: string; amount: number; method: string; note: string | null; created_at: string; som?: number | null; receipt_at?: string | null; tg_chat_id?: number | null; status?: string; credited?: boolean; reviewed_via?: string | null; }
 interface Withdrawal { id: string; user_id: string; amount: number; card: string; created_at: string; }
 
 export default function AdminPage() {
@@ -58,13 +58,15 @@ export default function AdminPage() {
   const [liveTick, setLiveTick]       = useState(0);
   const [unseen, setUnseen]           = useState(0);
   const [history, setHistory]         = useState<number | null>(null);
+  const [fill, setFill]               = useState<{ id: number | null; amount: number; n: number } | null>(null);
+  const formRef                       = useRef<HTMLDivElement>(null);
 
   const flash = (ok: boolean, text: string) => { setMsg({ ok, text }); setTimeout(() => setMsg(null), 4000); };
 
   const load = useCallback(async () => {
     const [dl, dep, wd, cs, ls, us, ad] = await Promise.all([
       supabase.from("deliveries").select("code,user_id,source,price,created_at,accounts(title,game,public_no,admin_id)").eq("status", "waiting").order("created_at"),
-      supabase.from("deposits").select("*").eq("status", "pending").order("created_at"),
+      supabase.from("deposits").select("*").or("status.eq.pending,and(status.eq.approved,credited.eq.false)").order("created_at"),
       supabase.from("withdrawals").select("*").eq("status", "pending").order("created_at"),
       supabase.from("cases").select("*").order("sort"),
       supabase.from("accounts").select("*").in("status", ["active", "pool"]).order("created_at", { ascending: false }),
@@ -175,10 +177,43 @@ export default function AdminPage() {
 
       {tab === "deposits" && (
         <div className="space-y-3">
-          <DepositForm users={users} after={after} />
-          <p className="label !mt-6">Saytdan kelgan so&apos;rovlar</p>
-          {deposits.length === 0 && <Empty text="To'ldirish so'rovlari yo'q" />}
-          {deposits.map(d => (
+          <div ref={formRef}>
+            <DepositForm key={fill ? `${fill.id}-${fill.n}` : "empty"} users={users} initialId={fill?.id ?? null} initialAmount={fill?.amount ?? null} after={after} />
+          </div>
+
+          {deposits.some(d => d.status === "approved" && d.credited === false) && (
+            <>
+              <p className="label !mt-6 text-accent">Telegramda tasdiqlangan — balansni to&apos;ldiring</p>
+              {deposits.filter(d => d.status === "approved" && d.credited === false).map(d => {
+                const u = byId[d.user_id];
+                return (
+                  <div key={d.id} className="panel p-4 flex flex-col sm:flex-row sm:items-center gap-3 border-accent/50">
+                    <div className="flex-1 min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-3">
+                        <p className="font-extrabold text-accent text-lg">{som(d.amount)}</p>
+                        {d.som ? <span className="chip bg-accent/15 text-accent">{d.som.toLocaleString("ru-RU")} so&apos;m</span> : null}
+                        {d.code && <span className="font-mono font-black text-sm select-all">{d.code}</span>}
+                        {d.reviewed_via && <span className="chip bg-win/15 text-win">tasdiqladi: {d.reviewed_via.replace(/^telegram:/, "")}</span>}
+                      </div>
+                      <UserLine u={u} />
+                      {d.receipt_at && <div className="flex items-center gap-2"><ReceiptButton id={d.id} /><span className="text-[11px] text-muted">chek: {dt(d.receipt_at)}</span></div>}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <button className="btn-win" onClick={() => {
+                        setFill({ id: u?.public_id ?? null, amount: d.amount, n: Date.now() });
+                        formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                      }}>Formaga qo&apos;yish</button>
+                      <button disabled={busy} className="btn-ghost" onClick={() => confirm("Bu so'rov balans to'ldirilmasdan yopilsinmi?") && rpc("admin_close_uncredited", { p_id: d.id }, "Yopildi")}>Yopish</button>
+                    </div>
+                  </div>
+                );
+              })}
+            </>
+          )}
+
+          <p className="label !mt-6">Kelgan so&apos;rovlar</p>
+          {deposits.filter(d => d.status === "pending").length === 0 && <Empty text="To'ldirish so'rovlari yo'q" />}
+          {deposits.filter(d => d.status === "pending").map(d => (
             <div key={d.id} className="panel p-4 flex flex-col sm:flex-row sm:items-center gap-3">
               <div className="flex-1 min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-3">
