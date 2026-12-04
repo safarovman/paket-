@@ -21,3 +21,13 @@ export function useDepositSettings() {
   useEffect(() => { load(); }, []);
   return { settings: s, reload: load };
 }
+
+/** Telegram bot nomi (admin panelda "Botni ulash" bosilganda saqlanadi) */
+export function useTelegramBot() {
+  const [bot, setBot] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    supabase.from("site_settings").select("value").eq("key", "telegram_bot").maybeSingle()
+      .then(({ data }) => setBot(((data?.value ?? {}) as { username?: string }).username || null));
+  }, []);
+  return bot;
+}

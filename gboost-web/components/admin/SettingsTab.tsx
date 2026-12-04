@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import clsx from "clsx";
 import { supabase, errText } from "@/lib/supabase";
 import { useDepositSettings } from "@/lib/useDeposit";
+import TelegramBotCard from "@/components/admin/TelegramBotCard";
 
 /** To'lov kartasi va to'ldirishni to'xtatish — faqat sayt egasi o'zgartiradi */
 export default function SettingsTab({ me }: { me: string }) {
@@ -32,6 +33,7 @@ export default function SettingsTab({ me }: { me: string }) {
 
   return (
     <div className="max-w-xl space-y-4">
+      <TelegramBotCard />
       <div className={clsx("panel p-5 flex items-center gap-4", settings.enabled ? "border-win/40" : "border-lose/50")}>
         <span className="text-3xl">{settings.enabled ? "🟢" : "⏸️"}</span>
         <div className="flex-1">
