@@ -11,6 +11,7 @@
 //  - Admin tugmalari faqat TELEGRAM_ADMIN_CHAT_IDS dagi odamlar uchun ishlaydi.
 //  - bot_* funksiyalarini faqat service_role chaqira oladi; "setup" va "receipt" — saytdagi admin akkaunti bilan.
 //  - Cheklar Supabase'da saqlanmaydi (faqat Telegram file_id).
+//  - Bot faqat 2 ish qiladi: hisob to'ldirish va maxfiy kod yuborish (savol-javob yo'q, admin nigi ko'rsatilmaydi).
 //
 // Secrets: TELEGRAM_BOT_TOKEN, TELEGRAM_ADMIN_CHAT_IDS.
 import { createClient } from "jsr:@supabase/supabase-js@2";
@@ -27,6 +28,7 @@ const SITE = "https://uzdrop.ogiloyadirova.workers.dev";
 
 const B_TOPUP = "➕ Hisob to'ldirish";
 const B_CANCEL = "⬅️ Bekor qilish";
+const B_CODE = "🔑 Kod yuborish";
 
 const sb = createClient(URL_, SERVICE, { auth: { persistSession: false } });
 const CORS = {
@@ -55,7 +57,7 @@ async function tg(method: string, body: Record<string, unknown>) {
 const send = (chat_id: number | string, text: string, extra: Record<string, unknown> = {}) =>
   tg("sendMessage", { chat_id, text, parse_mode: "HTML", disable_web_page_preview: true, ...extra });
 
-const mainKb = { keyboard: [[{ text: B_TOPUP }]], resize_keyboard: true, is_persistent: true };
+const mainKb = { keyboard: [[{ text: B_TOPUP }], [{ text: B_CODE }]], resize_keyboard: true, is_persistent: true };
 const idsKb = (ids: number[]) => ({
   keyboard: [...ids.slice(0, 5).map((i) => [{ text: String(i) }]), [{ text: B_CANCEL }]],
   resize_keyboard: true, one_time_keyboard: true,
@@ -91,8 +93,9 @@ async function setSess(chat: number, patch: Partial<Sess>) {
 async function welcome(chat: number) {
   await setSess(chat, { step: "idle" });
   return send(chat,
-    "👋 <b>UzzDrop</b> botiga xush kelibsiz!\n\nBu yerda saytdagi hisobingizni to'ldirishingiz mumkin.\n" +
-    `Pastdagi <b>${B_TOPUP}</b> tugmasini bosing.`, { reply_markup: mainKb });
+    "👋 <b>UzzDrop</b> botiga xush kelibsiz!\n\n" +
+    `<b>${B_TOPUP}</b> — saytdagi hisobingizni olmos bilan to'ldirish.\n` +
+    `<b>${B_CODE}</b> — sotib olgan akkauntingizning maxfiy kodini yuborib, login/parolni olish.`, { reply_markup: mainKb });
 }
 
 async function askId(chat: number) {
@@ -197,35 +200,40 @@ async function onReceipt(chat: number, from: Record<string, any>, fileId: string
   return send(chat, "✅ Chekingiz adminga yuborildi.\n\n⏳ <b>Admin tasdiqlashini kuting.</b> Natija shu yerga keladi.", { reply_markup: mainKb });
 }
 
-// ---------- Adminga xabar (yordam) — nik ko'rsatilmaydi, hammasi bot orqali ----------
-// Foydalanuvchi xabari adminlarga "#u<chat>" belgisi bilan boradi; admin shu xabarga REPLY qilsa,
-// javob bot nomidan foydalanuvchiga yuboriladi.
-const supportIntro: Record<string, string> = {
-  sell: "💰 <b>Akkauntingizni sotish</b>\n\nShu yerga yozing: o'yin, rank/level, skinlar, qancha olmosga sotmoqchisiz va akkaunt skrinshotlarini yuboring. Admin tekshirib javob beradi.",
-  help: "✉️ <b>Admin bilan aloqa</b>\n\nSavolingizni shu yerga yozing (rasm ham yuborishingiz mumkin) — admin shu chatda javob beradi.",
-};
-
-async function toAdmins(chat: number, from: Record<string, any>, header: string, m?: Record<string, any>) {
-  const who = from.username ? `@${esc(from.username)}` : esc([from.first_name, from.last_name].filter(Boolean).join(" ") || "foydalanuvchi");
-  const head = `${header}\n👤 ${who} · #u${chat}\n<i>Javob berish uchun shu xabarga reply qiling.</i>`;
-  for (const a of await allAdmins()) {
-    const h = await send(a, head);
-    if (m?.message_id) await tg("copyMessage", { chat_id: a, from_chat_id: chat, message_id: m.message_id, reply_to_message_id: h?.result?.message_id });
-  }
+// ---------- 🔑 Kod yuborish: xaridor maxfiy kodni yuboradi → adminga → admin reply bilan login/parolni yozadi ----------
+// Adminlarga boradigan xabarda "#u<chat>" belgisi bor; admin shu xabarga REPLY qilsa, javob xaridorga yuboriladi.
+async function askCode(chat: number) {
+  await setSess(chat, { step: "ask_code" });
+  return send(chat, "🔑 Sotib olgan akkauntingizning <b>maxfiy kodini</b> yuboring (masalan <code>UZ-AB12-CD34</code>)…\n\n<i>Kod saytdagi «Arizalar» bo'limida, admin tasdiqlagandan keyin chiqadi.</i>", { reply_markup: cancelKb });
 }
 
-async function startSupport(chat: number, from: Record<string, any>, kind: string, extra = "") {
-  await setSess(chat, { step: "support" });
-  if (kind.startsWith("acc")) {
-    await toAdmins(chat, from, `❓ <b>Akkaunt #${esc(kind.slice(3))} haqida savol</b>`);
-    return send(chat, `❓ <b>Akkaunt #${esc(kind.slice(3))}</b> haqida savolingizni shu yerga yozing — admin javob beradi.`, { reply_markup: mainKb });
+async function onCode(chat: number, from: Record<string, any>, raw: string) {
+  const code = raw.trim().toUpperCase().replace(/\s+/g, "");
+  if (!/^[A-Z0-9-]{6,24}$/.test(code)) return send(chat, "❗ Kod noto'g'ri ko'rinishda. Masalan: <code>UZ-AB12-CD34</code>. Qaytadan yuboring…");
+  const { data, error } = await sb.rpc("bot_code_lookup", { p_code: code, p_chat: chat });
+  const r = (data ?? {}) as Record<string, any>;
+  if (error || !r.ok) {
+    const t: Record<string, string> = {
+      not_found: "Bunday kod topilmadi. Kodni tekshirib, qaytadan yuboring…",
+      pending: "Bu ariza hali admin tomonidan tasdiqlanmagan. Tasdiqlangach kodni yuboring.",
+      delivered: "Bu kod bo'yicha akkaunt allaqachon topshirilgan ✅",
+      cancelled: "Bu ariza bekor qilingan.",
+      too_fast: "⏳ Kod allaqachon adminga yuborilgan. Admin javobini kuting.",
+    };
+    if (r.error === "not_found") return send(chat, `❌ ${t.not_found}`);
+    await setSess(chat, { step: "idle" });
+    return send(chat, `⚠️ ${t[r.error] ?? "Xatolik yuz berdi. Keyinroq urinib ko'ring."}`, { reply_markup: mainKb });
   }
-  if (kind.startsWith("code")) {
-    const code = esc(extra);
-    await toAdmins(chat, from, `🔑 <b>Akkauntni olish uchun kod:</b> <code>${code}</code>\nKodni admin paneldagi «Kod» bo'limida tekshiring va login/parolni shu yerda yuboring.`);
-    return send(chat, `🔑 Kodingiz (<code>${code}</code>) adminga yuborildi.\n\nAdmin kodni tekshirib, akkaunt ma'lumotlarini <b>shu chatda</b> yuboradi.`, { reply_markup: mainKb });
-  }
-  return send(chat, supportIntro[kind] ?? supportIntro.help, { reply_markup: mainKb });
+  const who = from.username ? `@${esc(from.username)}` : esc([from.first_name, from.last_name].filter(Boolean).join(" ") || "xaridor");
+  const head =
+    `🔑 <b>Akkauntni olish uchun kod</b>\n\n` +
+    `🔖 <code>${esc(r.code)}</code>\n` +
+    `🎮 #${esc(r.public_no ?? "")} — ${esc(r.title ?? "")}\n` +
+    `👤 Xaridor: ID <b>${esc(r.buyer_id)}</b> ${esc(r.buyer ?? "")} · ${who} · #u${chat}\n\n` +
+    `<i>Login va parolni yuborish uchun shu xabarga REPLY qilib yozing.\nKeyin admin paneldagi «Kod» bo'limida «Topshirildi» deb belgilang.</i>`;
+  for (const a of await allAdmins()) await send(a, head);
+  await setSess(chat, { step: "idle" });
+  return send(chat, `✅ Kodingiz (<code>${esc(r.code)}</code>) adminga yuborildi.\n\n⏳ Admin tekshirib, akkaunt <b>login va parolini shu yerga</b> yuboradi. Iltimos, kuting.`, { reply_markup: mainKb });
 }
 
 async function onAdminReply(chat: number, m: Record<string, any>) {
@@ -233,7 +241,7 @@ async function onAdminReply(chat: number, m: Record<string, any>) {
   const mm = ref.match(/#u(\d{3,15})/);
   if (!mm) return false;
   const user = Number(mm[1]);
-  await send(user, "👮 <b>Admin javobi:</b>");
+  await send(user, "🔐 <b>Admin javobi (akkaunt ma'lumotlari):</b>");
   const r = await tg("copyMessage", { chat_id: user, from_chat_id: chat, message_id: m.message_id });
   await send(chat, r?.ok ? "✅ Javob yuborildi." : "⚠️ Yuborilmadi — foydalanuvchi botni bloklagan bo'lishi mumkin.");
   return true;
@@ -249,10 +257,11 @@ async function announce(r: Record<string, any>, kind: "approved" | "credited" | 
       ? `✅ <b>Hisobingiz to'ldirildi!</b>\n\n💎 +${grp(r.amount)} olmos hisobingizga qo'shildi.\n💼 Balans: <b>${grp(r.balance ?? 0)} olmos</b>`
       : kind === "approved"
         ? `✅ <b>Hisobingizni admin ko'rib tasdiqladi!</b>\n\n💎 ${grp(r.amount)} olmos tez orada hisobingizga qo'shiladi — qo'shilganda shu yerga xabar keladi.`
-        : `❌ <b>Uzr, sizda muammolar borligi uchun hisobingizni to'ldira olmadik.</b>\n\n🔖 So'rov: <code>${esc(r.code)}</code>\nSavollaringiz bo'lsa, shu yerga yozing — admin javob beradi.`;
+        : `❌ <b>Uzr, sizda muammolar borligi uchun hisobingizni to'ldira olmadik.</b>\n\n🔖 So'rov: <code>${esc(r.code)}</code>`;
     await send(r.chat, text, { reply_markup: mainKb });
   }
-  const label = kind === "credited" ? `💎 Balans to'ldirildi — ${by}` : kind === "approved" ? `✅ Tasdiqlandi — ${by}` : `❌ Rad etildi — ${by}`;
+  void by; // admin nomi botda ko'rsatilmaydi
+  const label = kind === "credited" ? "💎 Balans to'ldirildi" : kind === "approved" ? "✅ Tasdiqlandi" : "❌ Rad etildi";
   for (const m of (r.admin_msgs ?? []) as { chat: string; msg: number }[]) {
     await tg("editMessageReplyMarkup", {
       chat_id: m.chat, message_id: m.msg,
@@ -326,32 +335,23 @@ async function onMessage(m: Record<string, any>) {
     const arg = text.split(/\s+/)[1] ?? "";
     const pre = arg.match(/^id(\d{3,12})$/i);           // saytdan: t.me/<bot>?start=id100245
     if (pre) { await setSess(chat, { step: "ask_id" }); return onId(chat, pre[1]); }
-    if (arg === "sell" || arg === "help") return startSupport(chat, m.from ?? {}, arg);
-    const acc = arg.match(/^acc(\d{1,9})$/i);
-    if (acc) return startSupport(chat, m.from ?? {}, `acc${acc[1]}`);
-    const code = arg.match(/^code_([A-Za-z0-9-]{4,24})$/);
-    if (code) return startSupport(chat, m.from ?? {}, "code", code[1].toUpperCase());
+    const code = arg.match(/^code_([A-Za-z0-9-]{4,24})$/);   // saytdan: maxfiy kod bilan
+    if (code) { await welcome(chat); return onCode(chat, m.from ?? {}, code[1]); }
     return welcome(chat);
   }
-  // Yordam rejimi: xabar/rasm adminlarga boradi (chek emas)
-  if (s0.step === "support" && text !== B_TOPUP && text !== B_CANCEL) {
-    await toAdmins(chat, m.from ?? {}, "✉️ <b>Foydalanuvchidan xabar</b>", m);
-    return send(chat, "✅ Xabaringiz adminga yuborildi. Javob shu yerga keladi.");
-  }
+  if (s0.step === "ask_code" && (m.photo || m.document)) return send(chat, "🔑 Kodni <b>matn</b> qilib yuboring (masalan UZ-AB12-CD34)…");
   if (m.photo?.length) return onReceipt(chat, m.from ?? {}, m.photo[m.photo.length - 1].file_id, true);
   if (m.document?.file_id) return onReceipt(chat, m.from ?? {}, m.document.file_id, false);
   if (text === B_TOPUP) return askId(chat);
+  if (text === B_CODE) return askCode(chat);
   if (text === B_CANCEL) return welcome(chat);
 
   const s = await getSess(chat);
   if (s.step === "ask_id") return onId(chat, text);
   if (s.step === "ask_sum") return onSum(chat, text);
+  if (s.step === "ask_code") return onCode(chat, m.from ?? {}, text);
   if (s.step === "receipt") return send(chat, "📎 To'lov chekini <b>rasm</b> yoki <b>fayl</b> qilib yuboring.");
-  if (text && !text.startsWith("/") && !(await isAdmin(chat))) {
-    await toAdmins(chat, m.from ?? {}, "✉️ <b>Foydalanuvchidan xabar</b>", m);
-    return send(chat, `✅ Xabaringiz adminga yuborildi. Javob shu yerga keladi.\n\nHisobni to'ldirish uchun <b>${B_TOPUP}</b> tugmasini bosing.`, { reply_markup: mainKb });
-  }
-  return send(chat, `Hisobni to'ldirish uchun <b>${B_TOPUP}</b> tugmasini bosing.`, { reply_markup: mainKb });
+  return send(chat, `Pastdagi tugmalardan birini tanlang: <b>${B_TOPUP}</b> yoki <b>${B_CODE}</b>.`, { reply_markup: mainKb });
 }
 
 // ---------- Telegram admin paneli (/admin) ----------
@@ -521,12 +521,12 @@ async function setup() {
     allowed_updates: ["message", "callback_query"], drop_pending_updates: true,
   });
   if (!hook?.ok) return json({ error: "Webhook o'rnatilmadi: " + (hook?.description ?? "") }, 400);
-  await tg("setMyCommands", { commands: [{ command: "start", description: "Hisobni to'ldirish" }] });
+  await tg("setMyCommands", { commands: [{ command: "start", description: "Hisob to'ldirish / kod yuborish" }] });
   for (const o of OWNERS) {
     await tg("setMyCommands", { scope: { type: "chat", chat_id: Number(o) }, commands: [
-      { command: "start", description: "Hisobni to'ldirish" }, { command: "admin", description: "Admin paneli" }] });
+      { command: "start", description: "Hisob to'ldirish / kod yuborish" }, { command: "admin", description: "Admin paneli" }] });
   }
-  await tg("setMyDescription", { description: "UzzDrop — o'yin akkauntlari savdosi. Bu bot orqali saytdagi hisobingizni olmos bilan to'ldirasiz." });
+  await tg("setMyDescription", { description: "UzzDrop — o'yin akkauntlari savdosi. Bu bot orqali hisobingizni olmos bilan to'ldirasiz va sotib olgan akkauntingiz kodini yuborasiz." });
   await sb.rpc("bot_set_info", { p_username: me.result.username });
   return json({ ok: true, username: me.result.username, admins: (await allAdmins()).length });
 }
