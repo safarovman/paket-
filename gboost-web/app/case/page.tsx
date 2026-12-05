@@ -40,6 +40,7 @@ function CaseList() {
 
   return (
     <div className="wrap py-6 space-y-6">
+      <Link href="/games" className="text-sm text-muted hover:text-white">← Barcha o&apos;yinlar</Link>
       <PageHero pose="spin" tone="gold" tag="Jackpot keys" title={<>Keys oching — <span className="text-accent">jeton yig&apos;ing</span></>}
         text={<>Har spinda olmos yoki jeton tushadi, omadli bo&apos;lsangiz — akkauntning o&apos;zi. Jetonlarni bozordagi akkauntlarga almashtirasiz.</>}>
         {(profile?.jetons ?? 0) > 0 && <span className="chip bg-black/40 text-[#F5D58A] !text-sm">Sizda: <Jeton n={profile?.jetons} className="ml-1 font-black" /></span>}

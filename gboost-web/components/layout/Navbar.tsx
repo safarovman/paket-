@@ -14,8 +14,7 @@ const NAV = [
   { href: "/auction", label: "Auksion", icon: "gavel" },
   { href: "/wallet", label: "Balans",     icon: "wallet" },
   { href: "/orders", label: "Arizalar",   icon: "inbox" },
-  { href: "/case",   label: "Keys",       icon: "dice" },
-  { href: "/mines",  label: "Bombalar",   icon: "bomb" },
+  { href: "/games",  label: "O'yinlar",   icon: "dice" },
 ];
 
 export default function Navbar() {
@@ -25,7 +24,8 @@ export default function Navbar() {
   const [menu, setMenu] = useState(false);
 
   const logout = async () => { await supabase.auth.signOut(); setMenu(false); router.push("/"); };
-  const active = (href: string) => href === "/" ? path === "/" || path.startsWith("/market") : path.startsWith(href);
+  const active = (href: string) => href === "/" ? path === "/" || path.startsWith("/market")
+    : href === "/games" ? ["/games", "/case", "/mines"].some(p => path.startsWith(p)) : path.startsWith(href);
 
   return (
     <>

@@ -87,3 +87,13 @@ Sovrin uchun:
 - Papka: **`gboost-web/public/case-art/`** (yuqoridagi tuzilma bilan)
 - Commit xabari: `Keys va sovrin rasmlari`
 - Tugagach, push qilingan tarmoq nomini va fayllar ro'yxatini yoz.
+
+---
+
+## Qo'shimcha: "O'yinlar" bo'limi kartalari
+
+**bombalar** — `case-art/hub/mines.png` (1024×1024, shaffof PNG)
+> Stylized glossy black cartoon bomb with a lit sparkling fuse, red neon rim light (#FF4D6A), small golden card-shaped tokens with a star emblem flying around it, gold sparks, premium mobile game hero art, centered, 3/4 view, transparent background, no text, no logo, no watermark, high detail, 1024x1024
+
+**keyslar** (ixtiyoriy, hozir maskot rasmi turibdi) — `case-art/hub/cases.png`
+> Ornate black-and-gold treasure loot chest slightly open with golden light and glowing gold tokens bursting out, red rim light, premium mobile game hero art, centered, 3/4 view, transparent background, no text, no logo, no watermark, high detail, 1024x1024
