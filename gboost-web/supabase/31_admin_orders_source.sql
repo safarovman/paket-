@@ -1,0 +1,2 @@
+-- admin_orders: buyurtma manbasini (jeton/market/...) ham qaytaradi
+-- (Supabase'da "admin_orders_source" migratsiyasi sifatida qo'llangan)

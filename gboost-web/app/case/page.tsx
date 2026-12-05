@@ -1,102 +1,164 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Suspense } from "react";
 import { supabase, errText } from "@/lib/supabase";
 import { useUser } from "@/components/UserProvider";
-import { SPIN_ENABLED, chances, game, rarity, som, type Account, type Case } from "@/lib/uzdrop";
+import { SPIN_ENABLED, game, num, rarity, som, type Account, type Case, type CasePrize } from "@/lib/uzdrop";
 import AccountCard from "@/components/AccountCard";
 import CaseArt from "@/components/CaseArt";
 import CodeCard from "@/components/CodeCard";
 import ComingSoon from "@/components/ComingSoon";
+import PageHero, { EmptyState } from "@/components/PageHero";
+import Olmos, { Jeton, JetonIcon, OlmosIcon } from "@/components/Olmos";
+import { GameIcon } from "@/components/Icon";
 
-type Item = Pick<Account, "id" | "title" | "game" | "rank" | "image_url" | "price">;
-const CELL = 148;          // bitta katak eni (px), oraliq bilan
+type Item = Pick<Account, "id" | "title" | "game" | "rank" | "image_url" | "price"> & { images?: string[] | null; frame?: string | null };
+type Tile = { kind: "olmos" | "jeton"; n: number } | { kind: "account"; acc: Item };
+type Info = { accounts: number; min_accounts: number; ready: boolean; account_chance: number; scale: number };
+type Result = { kind: "olmos" | "jeton" | "account"; amount: number; account: Item | null };
+
+const CELL = 148;          // katak eni + oraliq (px)
 const WIN_INDEX = 42;      // lentadagi yutuq joyi
 const STRIP = 50;
 
-function CasePage() {
-  const id = useSearchParams().get("id") || "";
+const scaled = (p: CasePrize, scale: number) => Math.max(1, Math.round(p.n * scale));
+
+// ---------- Keyslar ro'yxati ----------
+function CaseList() {
+  const [cases, setCases] = useState<(Case & { info?: Info })[] | null>(null);
+  useEffect(() => {
+    supabase.from("cases").select("*").eq("active", true).order("sort").then(async ({ data }) => {
+      const list = (data as Case[]) || [];
+      const infos = await Promise.all(list.map(c => supabase.rpc("case_info", { p_case: c.id })));
+      setCases(list.map((c, i) => ({ ...c, info: infos[i].data as Info })));
+    });
+  }, []);
+  const { profile } = useUser();
+
+  return (
+    <div className="wrap py-6 space-y-6">
+      <PageHero pose="spin" tone="gold" tag="Jackpot keys" title={<>Keys oching — <span className="text-accent">jeton yig&apos;ing</span></>}
+        text={<>Har spinda olmos yoki jeton tushadi, omadli bo&apos;lsangiz — akkauntning o&apos;zi. Jetonlarni bozordagi akkauntlarga almashtirasiz.</>}>
+        {(profile?.jetons ?? 0) > 0 && <span className="chip bg-black/40 text-[#F5D58A] !text-sm">Sizda: <Jeton n={profile?.jetons} className="ml-1 font-black" /></span>}
+      </PageHero>
+      {cases === null ? (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="panel h-64 animate-pulse" />)}</div>
+      ) : cases.length === 0 ? (
+        <EmptyState text="Hozircha keyslar yo'q. Tez orada qo'shiladi!" />
+      ) : (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          {cases.map(c => (
+            <Link key={c.id} href={`/case?id=${c.id}`} className="panel p-4 text-center hover:-translate-y-1 transition-transform">
+              <div className="flex justify-center">{c.image_url ? <img src={c.image_url} alt="" className="h-28 object-contain" /> : <CaseArt color={c.color} icon="" />}</div>
+              <p className="font-black uppercase mt-3 truncate">{c.name}</p>
+              <p className="text-xs text-muted flex items-center justify-center gap-1"><GameIcon game={c.game} className="w-3.5 h-3.5" />{game(c.game).name}</p>
+              <p className="font-black text-accent mt-2"><Olmos n={c.price} /></p>
+              {c.info && !c.info.ready && <p className="text-[11px] text-accent mt-1">Yangi akkaunt kutilmoqda ({c.info.accounts}/{c.info.min_accounts})</p>}
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------- Bitta keys ----------
+function CasePage({ id }: { id: string }) {
   const { user, profile, refresh } = useUser();
   const [c, setC] = useState<Case | null>(null);
   const [items, setItems] = useState<Item[]>([]);
-  const [strip, setStrip] = useState<Item[]>([]);
+  const [info, setInfo] = useState<Info | null>(null);
+  const [strip, setStrip] = useState<Tile[]>([]);
   const [offset, setOffset] = useState(0);
   const [anim, setAnim] = useState(false);
   const [spinning, setSpinning] = useState(false);
-  const [won, setWon] = useState<Item | null>(null);
+  const [res, setRes] = useState<Result | null>(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState<{ code: string; title: string; id: string } | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
-    const [{ data: cs }, { data: acc }] = await Promise.all([
+    const [{ data: cs }, { data: acc }, { data: inf }] = await Promise.all([
       supabase.from("cases").select("*").eq("id", id).maybeSingle(),
-      supabase.from("accounts").select("id,title,game,rank,image_url,price").eq("case_id", id).eq("status", "pool").order("price", { ascending: false }),
+      supabase.from("accounts").select("id,title,game,rank,image_url,images,price,frame").eq("case_id", id).eq("status", "pool").order("price", { ascending: false }),
+      supabase.rpc("case_info", { p_case: id }),
     ]);
-    setC(cs as Case);
-    setItems((acc as Item[]) || []);
+    setC(cs as Case); setItems((acc as Item[]) || []); setInfo(inf as Info);
   }, [id]);
   useEffect(() => { load(); }, [load]);
 
-  const p = chances(items);
-  const pick = () => {
-    let r = Math.random(); for (let i = 0; i < items.length; i++) { r -= p[i]; if (r <= 0) return items[i]; }
-    return items[items.length - 1];
-  };
-  useEffect(() => { if (items.length && !spinning) setStrip(Array.from({ length: STRIP }, pick)); /* eslint-disable-next-line */ }, [items]);
+  // Ochiq ehtimollar: akkauntlar (jami account_chance, 1/narx bo'yicha) + sovrinlar
+  const odds = useMemo(() => {
+    if (!c || !info) return { prizes: [] as { p: CasePrize; n: number; chance: number }[], accs: [] as { a: Item; chance: number }[] };
+    const pacc = info.ready ? info.account_chance : 0;
+    const prizes = c.prizes ?? [];
+    const sumW = prizes.reduce((s, p) => s + p.w, 0) || 1;
+    const invSum = items.reduce((s, a) => s + 1 / a.price, 0) || 1;
+    return {
+      prizes: prizes.map(p => ({ p, n: scaled(p, info.scale), chance: (1 - pacc) * p.w / sumW })),
+      accs: items.map(a => ({ a, chance: pacc * (1 / a.price) / invSum })),
+    };
+  }, [c, info, items]);
+
+  // Lenta uchun tasodifiy katak — haqiqiy ehtimollar bo'yicha
+  const randomTile = useCallback((): Tile => {
+    let r = Math.random();
+    for (const x of odds.accs) { r -= x.chance; if (r <= 0) return { kind: "account", acc: x.a }; }
+    for (const x of odds.prizes) { r -= x.chance; if (r <= 0) return { kind: x.p.k, n: x.n }; }
+    const last = odds.prizes[0];
+    return last ? { kind: last.p.k, n: last.n } : { kind: "olmos", n: 1 };
+  }, [odds]);
+  useEffect(() => { if (!spinning && odds.prizes.length) setStrip(Array.from({ length: STRIP }, randomTile)); /* eslint-disable-next-line */ }, [odds]);
 
   const open = async () => {
     if (!user) { window.location.href = "/login"; return; }
     if (!c) return;
-    setMsg(""); setWon(null); setSpinning(true);
+    setMsg(""); setRes(null); setSpinning(true);
     const { data, error } = await supabase.rpc("open_case", { p_case: c.id });
-    if (error) { setMsg(errText(error)); setSpinning(false); return; }
-    const prize = (Array.isArray(data) ? data[0] : data) as Item;
-    refresh();
-
-    // lentani tayyorlash va aylantirish
-    const s = Array.from({ length: STRIP }, pick);
-    s[WIN_INDEX] = prize;
+    if (error) { setMsg(errText(error)); setSpinning(false); load(); return; }
+    const r = data as Result;
+    const win: Tile = r.kind === "account" && r.account ? { kind: "account", acc: r.account } : { kind: r.kind as "olmos" | "jeton", n: r.amount };
+    const s = Array.from({ length: STRIP }, randomTile);
+    s[WIN_INDEX] = win;
     setAnim(false); setOffset(0); setStrip(s);
     const w = boxRef.current?.clientWidth ?? 800;
-    const jitter = (Math.random() - 0.5) * 110;
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      setAnim(true);
-      setOffset(WIN_INDEX * CELL + 70 - w / 2 + jitter);
-    }));
-    setTimeout(() => { setWon(prize); setSpinning(false); }, 6600);
+    const jitter = (Math.random() - 0.5) * 100;
+    requestAnimationFrame(() => requestAnimationFrame(() => { setAnim(true); setOffset(WIN_INDEX * CELL + 70 - w / 2 + jitter); }));
+    setTimeout(() => { setRes(r); setSpinning(false); refresh(); if (r.kind === "account") load(); }, 6600);
   };
 
   const sell = async () => {
-    if (!won) return; setBusy(true);
-    const { error } = await supabase.rpc("sell_won", { p_account: won.id });
+    if (!res?.account) return; setBusy(true);
+    const { error } = await supabase.rpc("sell_won", { p_account: res.account.id });
     setBusy(false);
     if (error) { setMsg(errText(error)); return; }
-    setMsg(`${som(won.price)} balansingizga qo'shildi`); setWon(null); refresh(); load();
+    setMsg(`${som(res.account.price)} balansingizga qo'shildi`); setRes(null); refresh(); load();
   };
   const keep = async () => {
-    if (!won) return; setBusy(true);
-    const { data, error } = await supabase.rpc("claim_won", { p_account: won.id });
+    if (!res?.account) return; setBusy(true);
+    const { data, error } = await supabase.rpc("claim_won", { p_account: res.account.id });
     setBusy(false);
     if (error) { setMsg(errText(error)); return; }
-    setCode({ code: data as string, title: won.title, id: won.id }); setWon(null);
+    setCode({ code: data as string, title: res.account.title, id: res.account.id }); setRes(null);
   };
 
-  if (!c) return <div className="wrap py-20 text-center text-muted">Yuklanmoqda…</div>;
-  const g = game(c.game);
+  if (!c || !info) return <div className="wrap py-20 text-center text-muted">Yuklanmoqda…</div>;
   const enough = (profile?.balance ?? 0) >= c.price;
+  const pct = (x: number) => `${(x * 100).toFixed(x < 0.01 ? 2 : 1)}%`;
 
   return (
     <div className="wrap py-6">
-      <Link href="/" className="text-sm text-muted hover:text-white">← Barcha keyslar</Link>
+      <Link href="/case" className="text-sm text-muted hover:text-white">← Barcha keyslar</Link>
 
       <div className="text-center mt-4">
-        <div className="inline-block">{c.image_url ? <img src={c.image_url} alt="" className="h-28 mx-auto" /> : <CaseArt color={c.color} icon={g.icon} />}</div>
+        <div className="inline-block">{c.image_url ? <img src={c.image_url} alt="" className="h-28 mx-auto" /> : <CaseArt color={c.color} icon="" />}</div>
         <h1 className="h-title mt-3">{c.name}</h1>
-        <p className="text-muted text-sm">{g.icon} {g.name} • {items.length} ta akkaunt</p>
+        <p className="text-muted text-sm flex items-center justify-center gap-1.5">
+          <GameIcon game={c.game} className="w-4 h-4" />{game(c.game).name} · ichida {items.length} ta akkaunt
+          {user && <> · sizda <Jeton n={profile?.jetons ?? 0} className="font-bold text-[#F5D58A]" /></>}
+        </p>
       </div>
 
       {/* Ruletka */}
@@ -106,26 +168,16 @@ function CasePage() {
         <div className="absolute left-1/2 top-0 bottom-0 w-[3px] -translate-x-1/2 bg-accent z-20 shadow-[0_0_16px_#FFC83D]" />
         <div className="absolute left-1/2 -translate-x-1/2 top-0 z-20 w-0 h-0 border-x-[10px] border-x-transparent border-t-[12px] border-t-accent" />
         <div className="absolute left-1/2 -translate-x-1/2 bottom-0 z-20 w-0 h-0 border-x-[10px] border-x-transparent border-b-[12px] border-b-accent" />
-        {items.length === 0 ? (
-          <p className="h-full grid place-items-center text-muted">Keys hozircha bo&apos;sh</p>
-        ) : (
-          <div className="flex gap-2 h-full items-center px-0"
-            style={{
-              transform: `translateX(${-offset}px)`,
-              transition: anim ? "transform 6.2s cubic-bezier(.08,.6,.12,1)" : "none",
-            }}>
-            {strip.map((it, i) => {
-              const r = rarity(it.price);
-              return (
-                <div key={i} className="relative shrink-0 w-[140px] h-[170px] rounded-xl bg-panel overflow-hidden flex flex-col items-center justify-center p-2">
-                  <div className="absolute inset-0 opacity-30" style={{ background: `radial-gradient(circle at 50% 40%, ${r.color}, transparent 70%)` }} />
-                  <div className="absolute inset-x-0 bottom-0 h-1" style={{ background: r.color }} />
-                  {it.image_url ? <img src={it.image_url} alt="" className="relative h-16 object-contain" /> : <span className="relative text-4xl">{game(it.game).icon}</span>}
-                  <p className="relative text-[11px] font-bold text-center mt-2 line-clamp-2">{it.title}</p>
-                  <p className="relative text-[11px] font-black" style={{ color: r.color }}>{som(it.price)}</p>
-                </div>
-              );
-            })}
+        <div className="flex gap-2 h-full items-center"
+          style={{ transform: `translateX(${-offset}px)`, transition: anim ? "transform 6.2s cubic-bezier(.08,.6,.12,1)" : "none" }}>
+          {strip.map((t, i) => <TileView key={i} t={t} />)}
+        </div>
+        {!info.ready && (
+          <div className="absolute inset-0 z-30 bg-black/70 backdrop-blur-sm grid place-items-center text-center p-4">
+            <div>
+              <p className="font-black uppercase text-accent">Keys yangilanmoqda</p>
+              <p className="text-sm text-white/80 mt-1">Keysda akkauntlar yetarli emas. Admin yangi akkaunt qo&apos;shishini kuting ({info.accounts}/{info.min_accounts}).</p>
+            </div>
           </div>
         )}
       </div>
@@ -134,24 +186,41 @@ function CasePage() {
         {user && !enough && !spinning ? (
           <Link href="/wallet" className="btn-accent min-w-[260px]">Balansni to&apos;ldirish</Link>
         ) : (
-          <button onClick={open} disabled={spinning || items.length === 0} className="btn-accent min-w-[260px] text-base">
-            {spinning ? "Aylanmoqda…" : user ? `Ochish • ${som(c.price)}` : "Ochish uchun kiring"}
+          <button onClick={open} disabled={spinning || !info.ready} className="btn-accent min-w-[260px] text-base gap-2">
+            {spinning ? "Aylanmoqda…" : !info.ready ? "Akkaunt kutilmoqda" : user ? <>Ochish • <Olmos n={c.price} /></> : "Ochish uchun kiring"}
           </button>
         )}
         {msg && <p className="text-sm font-bold text-center">{msg}</p>}
+        <p className="text-[11px] text-muted text-center max-w-md">Natija serverda tasodifiy aniqlanadi. Ehtimollar pastda ochiq ko&apos;rsatilgan. 18 yoshdan katta foydalanuvchilar uchun.</p>
       </div>
 
-      {/* Yutuq oynasi */}
-      {won && (
+      {/* Natija */}
+      {res && (
         <div className="fixed inset-0 z-[60] bg-black/70 backdrop-blur-sm grid place-items-center p-4 animate-fade-in">
           <div className="panel w-full max-w-sm p-6 text-center">
-            <p className="text-xs font-extrabold uppercase text-muted">Siz yutdingiz!</p>
-            <div className="my-4"><AccountCard a={won} /></div>
-            <div className="grid gap-2">
-              <button onClick={sell} disabled={busy} className="btn-win">Sotish +{som(won.price)}</button>
-              <button onClick={keep} disabled={busy} className="btn-violet">Akkauntni olish</button>
-              <button onClick={() => setWon(null)} className="btn-ghost">Keyinroq (inventarda qoladi)</button>
-            </div>
+            <p className="text-xs font-extrabold uppercase text-muted">Sizga tushdi!</p>
+            {res.kind === "account" && res.account ? (
+              <>
+                <div className="my-4"><AccountCard a={res.account} /></div>
+                <div className="grid gap-2">
+                  <button onClick={keep} disabled={busy} className="btn-accent">Akkauntni olish</button>
+                  <button onClick={sell} disabled={busy} className="btn-ghost">Olmosga almashtirish +{som(res.account.price)}</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="my-6 flex flex-col items-center">
+                  {res.kind === "jeton" ? <JetonIcon className="w-24 h-24" /> : <OlmosIcon className="w-24 h-24" />}
+                  <p className="text-4xl font-black text-accent mt-3">+{num(res.amount)} {res.kind === "jeton" ? "jeton" : "olmos"}</p>
+                  {res.kind === "jeton" && <p className="text-xs text-muted mt-2">Jetonlarni bozordagi akkauntlarga almashtirasiz. Sizda: <Jeton n={profile?.jetons} /></p>}
+                </div>
+                <div className="grid gap-2">
+                  {enough && <button onClick={() => { setRes(null); open(); }} className="btn-accent">Yana ochish • <Olmos n={c.price} /></button>}
+                  {res.kind === "jeton" && <Link href="/market" className="btn-ghost">Akkauntga almashtirish</Link>}
+                  <button onClick={() => setRes(null)} className="btn-ghost">Yopish</button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -166,19 +235,62 @@ function CasePage() {
         </div>
       )}
 
-      {/* Keys ichidagilar */}
-      <h2 className="h-title mt-12 mb-4">Keys ichida</h2>
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        {items.map((it, i) => (
-          <AccountCard key={it.id} a={it} compact
-            footer={<p className="text-[11px] text-muted">Ehtimol: <b className="text-white">{(p[i] * 100).toFixed(p[i] < 0.01 ? 2 : 1)}%</b></p>} />
+      {/* Ochiq ehtimollar */}
+      <h2 className="h-title mt-12 mb-4">Keys ichida — ehtimollar</h2>
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+        {odds.prizes.map((x, i) => (
+          <div key={i} className="panel p-3 text-center">
+            <div className="flex justify-center">{x.p.k === "jeton" ? <JetonIcon className="w-10 h-10" /> : <OlmosIcon className="w-10 h-10" />}</div>
+            <p className="font-black mt-1">{num(x.n)} {x.p.k}</p>
+            <p className="text-[11px] text-muted">{pct(x.chance)}</p>
+          </div>
         ))}
       </div>
+      {items.length > 0 && (
+        <>
+          <p className="label mt-6">Akkauntlar (jami {pct(info.ready ? info.account_chance : 0)})</p>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            {odds.accs.map(x => (
+              <AccountCard key={x.a.id} a={x.a} compact
+                footer={<p className="text-[11px] text-muted">Ehtimol: <b className="text-white">{pct(x.chance)}</b></p>} />
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }
 
+function TileView({ t }: { t: Tile }) {
+  if (t.kind === "account") {
+    const r = rarity(t.acc.price);
+    return (
+      <div className="relative shrink-0 w-[140px] h-[170px] rounded-xl bg-panel overflow-hidden flex flex-col items-center justify-center p-2">
+        <div className="absolute inset-0 opacity-40" style={{ background: `radial-gradient(circle at 50% 40%, ${r.color}, transparent 70%)` }} />
+        <div className="absolute inset-x-0 bottom-0 h-1" style={{ background: r.color }} />
+        {t.acc.image_url ? <img src={t.acc.image_url} alt="" className="relative h-16 w-full object-cover rounded-md" /> : <GameIcon game={t.acc.game} className="relative w-12 h-12" />}
+        <p className="relative text-[11px] font-bold text-center mt-2 line-clamp-2">{t.acc.title}</p>
+        <p className="relative text-[11px] font-black text-accent">AKKAUNT</p>
+      </div>
+    );
+  }
+  const big = t.n >= 7;
+  return (
+    <div className="relative shrink-0 w-[140px] h-[170px] rounded-xl bg-panel overflow-hidden flex flex-col items-center justify-center p-2">
+      <div className="absolute inset-0 opacity-25" style={{ background: `radial-gradient(circle at 50% 40%, ${t.kind === "jeton" ? (big ? "#FFC83D" : "#A08BFF") : "#3D8BFF"}, transparent 70%)` }} />
+      {t.kind === "jeton" ? <JetonIcon className="relative w-16 h-16" /> : <OlmosIcon className="relative w-14 h-14" />}
+      <p className="relative text-lg font-black mt-2">{num(t.n)}</p>
+      <p className="relative text-[11px] font-bold text-muted uppercase">{t.kind}</p>
+    </div>
+  );
+}
+
+function Router() {
+  const id = useSearchParams().get("id") || "";
+  return id ? <CasePage id={id} /> : <CaseList />;
+}
+
 export default function Page() {
-  if (!SPIN_ENABLED) return <ComingSoon icon="dice" title="Akkaunt spin" text="Keys ochib akkaunt yutish tez orada ishga tushadi. Hozircha akkauntlarni bozordan sotib olishingiz mumkin." />;
-  return <Suspense><CasePage /></Suspense>;
+  if (!SPIN_ENABLED) return <ComingSoon icon="dice" title="Keys" text="Keys tez orada ishga tushadi." />;
+  return <Suspense><Router /></Suspense>;
 }

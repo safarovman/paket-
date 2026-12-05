@@ -4,13 +4,13 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { supabase, errText } from "@/lib/supabase";
 import { useUser } from "@/components/UserProvider";
-import { GAMES, game, som, type Account } from "@/lib/uzdrop";
+import { GAMES, game, jetonPrice, som, type Account } from "@/lib/uzdrop";
 import AccountCard from "@/components/AccountCard";
 import ImageCarousel from "@/components/ImageCarousel";
 import AccountBindings from "@/components/AccountBindings";
 import Icon, { GameIcon } from "@/components/Icon";
 import HeroSlider from "@/components/HeroSlider";
-import Olmos from "@/components/Olmos";
+import Olmos, { Jeton } from "@/components/Olmos";
 import PageHero, { EmptyState } from "@/components/PageHero";
 
 export default function MarketView({ hero = false }: { hero?: boolean }) {
@@ -49,6 +49,15 @@ export default function MarketView({ hero = false }: { hero?: boolean }) {
     if (!user) { setNeedLogin(true); return; }
     setBusy(true); setMsg("");
     const { data, error } = await supabase.rpc("buy_account", { p_account: sel.id });
+    if (error) { setMsg(errText(error)); setBusy(false); return; }
+    setBought(data as string); setBusy(false); refresh(); load();
+  };
+  // Jeton bilan olish (keysdan yig'ilgan jetonlar)
+  const buyJ = async () => {
+    if (!sel) return;
+    if (!user) { setNeedLogin(true); return; }
+    setBusy(true); setMsg("");
+    const { data, error } = await supabase.rpc("buy_with_jetons", { p_account: sel.id });
     if (error) { setMsg(errText(error)); setBusy(false); return; }
     setBought(data as string); setBusy(false); refresh(); load();
   };
@@ -233,6 +242,17 @@ export default function MarketView({ hero = false }: { hero?: boolean }) {
                     {(profile?.balance ?? 0) < sel.price && user
                       ? <Link href="/wallet" className="btn-accent !py-2 !px-5 !text-sm self-end shrink-0">Balansni to&apos;ldirish</Link>
                       : <button onClick={buy} disabled={busy} className="btn-accent !py-2 !px-5 !text-sm self-end shrink-0 gap-2"><Icon name="cart" />{busy ? "…" : `Sotib olish • ${som(sel.price)}`}</button>}
+                  </div>
+                  {/* Jeton bilan olish */}
+                  <div className="mt-3 flex flex-wrap items-center justify-end gap-2 text-sm">
+                    <span className="text-muted">yoki keys jetonlari bilan:</span>
+                    {user && (profile?.jetons ?? 0) >= jetonPrice(sel.price)
+                      ? <button onClick={buyJ} disabled={busy} className="btn-ghost !py-2 !px-4 !text-sm gap-1.5 border border-[#F5D58A]/40 text-[#F5D58A]">
+                          <Jeton n={jetonPrice(sel.price)} icon="w-4 h-4" /> bilan olish
+                        </button>
+                      : <Link href="/case" className="btn-ghost !py-2 !px-4 !text-sm gap-1.5 text-muted">
+                          <Jeton n={jetonPrice(sel.price)} icon="w-4 h-4" /> kerak{user ? ` · sizda ${profile?.jetons ?? 0}` : ""} — keys ochish
+                        </Link>}
                   </div>
                 </div>
               </div>

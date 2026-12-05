@@ -25,7 +25,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     setUser(u);
     checkBan();
     if (!u) { setProfile(null); setLoading(false); return; }
-    const q = () => supabase.from("profiles").select("id,public_id,username,email,telegram,balance,is_admin").eq("id", u.id).maybeSingle();
+    const q = () => supabase.from("profiles").select("id,public_id,username,email,telegram,balance,jetons,is_admin").eq("id", u.id).maybeSingle();
     let { data, error } = await q();
     if (error) console.error("Profil o'qilmadi:", error.message);
     if (!data) {

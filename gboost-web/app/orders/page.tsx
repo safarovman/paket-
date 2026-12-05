@@ -15,7 +15,7 @@ const GRACE_MS = 5 * 60 * 1000; // bekor qilish muddati (20_orders.sql bilan bir
 interface Order {
   id: string; code: string; status: "pending" | "waiting" | "delivered" | "cancelled";
   price: number; created_at: string; approved_at: string | null; admin_note: string | null;
-  account_id: string; source: "buy" | "spin";
+  account_id: string; source: "buy" | "spin" | "jeton";
   accounts: { public_no: number | null; title: string; game: string; image_url: string | null; images: string[] | null; frame: string | null } | null;
 }
 
@@ -23,6 +23,8 @@ const mmss = (ms: number) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
+
+const amt = (o: { price: number; source: string }) => o.source === "jeton" ? `${o.price} jeton` : som(o.price);
 
 export default function OrdersPage() {
   const { user, loading, refresh } = useUser();
@@ -55,12 +57,12 @@ export default function OrdersPage() {
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
 
   const cancel = async (o: Order) => {
-    if (!confirm(`${o.code} arizani bekor qilasizmi? ${som(o.price)} balansingizga qaytadi.`)) return;
+    if (!confirm(`${o.code} arizani bekor qilasizmi? ${amt(o)} balansingizga qaytadi.`)) return;
     setBusy(o.id); setMsg(null);
     const { error } = await supabase.rpc("cancel_order", { p_order: o.id });
     setBusy(null);
     if (error) { setMsg({ ok: false, t: errText(error) }); load(); return; }
-    setMsg({ ok: true, t: `Ariza bekor qilindi, ${som(o.price)} balansingizga qaytdi` });
+    setMsg({ ok: true, t: `Ariza bekor qilindi, ${amt(o)} balansingizga qaytdi` });
     await Promise.all([load(), refresh()]);
   };
 
@@ -85,7 +87,7 @@ export default function OrdersPage() {
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="font-extrabold truncate">{a?.title ?? "Akkaunt"}</p>
-            <p className="font-black text-accent whitespace-nowrap">{som(o.price)}</p>
+            <p className="font-black text-accent whitespace-nowrap">{amt(o)}</p>
           </div>
           <p className="text-xs text-muted">
             {game(a?.game).name}{a?.public_no ? ` • ${accNo(a.public_no)}` : ""} • Ariza: <b className="text-white/80 font-mono">{o.code}</b>
@@ -110,7 +112,7 @@ export default function OrdersPage() {
             {o.status === "waiting" && (
               <div className="rounded-xl border border-win/40 bg-win/10 p-3">
                 <p className="font-black text-win mb-2"><Icon name="check" className="mr-1.5" />Tasdiqlandi</p>
-                <CodeCard code={o.code} kind={o.source} title={a?.title} accountId={o.account_id} />
+                <CodeCard code={o.code} kind={o.source === "jeton" ? "buy" : o.source} title={a?.title} accountId={o.account_id} />
               </div>
             )}
             {o.status === "delivered" && <p className="font-black text-win"><Icon name="box" className="mr-1.5" />Topshirildi</p>}
