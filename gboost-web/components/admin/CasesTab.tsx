@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase, errText } from "@/lib/supabase";
 import { uploadImage } from "@/lib/upload";
+import { ART_GAMES, MIN_CASE_ITEMS, casePreset } from "@/lib/casePresets";
 import { GAMES, JETON_RATE, RISKS, casePrizes, game, som, type Case, type CasePrize, type Risk } from "@/lib/uzdrop";
 import { Empty, num, type AdminOpt, type PoolRow, type Rpc } from "./shared";
 import AddAccountTab from "./AddAccountTab";
@@ -169,14 +170,14 @@ export default function CasesTab({ cases, pool, busy, onSave, onSettings, onGoal
 }
 
 
-type Row = { k: CasePrize["k"]; amt: string; pct: string; name: string; img: string };
+type Row = { k: CasePrize["k"]; amt: string; pct: string; name: string; img: string; r?: number };
 const toRows = (pr: CasePrize[], price: number): Row[] => {
   const W = pr.reduce((t, p) => t + p.w, 0) || 1;
-  return pr.map(p => ({ k: p.k, amt: String(Math.max(1, Math.round(p.n * price / 30))), pct: String(+(p.w / W * 100).toFixed(2)), name: p.name ?? "", img: p.img ?? "" }));
+  return pr.map(p => ({ k: p.k, amt: String(Math.max(1, Math.round(p.n * price / 30))), pct: String(+(p.w / W * 100).toFixed(2)), name: p.name ?? "", img: p.img ?? "", r: p.r }));
 };
 const fromRows = (rows: Row[], price: number): CasePrize[] =>
   rows.map(r => ({ k: r.k, n: +(Number(r.amt) * 30 / price).toFixed(4), w: Number(r.pct),
-    ...(r.name.trim() ? { name: r.name.trim() } : {}), ...(r.img ? { img: r.img } : {}) }))
+    ...(r.name.trim() ? { name: r.name.trim() } : {}), ...(r.img ? { img: r.img } : {}), ...(r.r !== undefined ? { r: r.r } : {}) }))
       .filter(p => p.n > 0 && p.w > 0);
 
 function SettingsEditor({ c, busy, onSave }: { c: Case; busy: boolean; onSave: (a: Record<string, unknown>) => Promise<boolean> }) {
@@ -195,11 +196,25 @@ function SettingsEditor({ c, busy, onSave }: { c: Case; busy: boolean; onSave: (
   const sums = (l: Risk) => rows[l].reduce((t, r) => t + (Number(r.pct) || 0), 0);
   const loss = (["low", "mid", "high"] as Risk[]).filter(l => (rtpOf(l) ?? 0) > 1);
   const bad = (["low", "mid", "high"] as Risk[]).filter(l => rows[l].length && Math.abs(sums(l) - 100) > 0.05);
+  const few = (["low", "mid", "high"] as Risk[]).filter(l => (l === "low" || rows[l].length > 0) && rows[l].length < MIN_CASE_ITEMS);
+  const [presetGame, setPresetGame] = useState<string>((ART_GAMES as readonly string[]).includes(c.game) ? c.game : "pubg");
+  const fillPreset = () => {
+    if (!confirm("Barcha darajalardagi sovrinlar o'yin buyumlari (14 ta, rasm va nom bilan) bilan almashtiriladi. Davom etasizmi?")) return;
+    const pr = casePreset(presetGame);
+    setRows({ low: toRows(pr.low, c.price), mid: toRows(pr.mid, c.price), high: toRows(pr.high, c.price) });
+  };
 
   return (
     <div className="mt-4 pt-4 border-t border-line space-y-3">
       <p className="text-xs text-muted">Har bir xavf darajasining o&apos;z sovrinlari bor. Foydalanuvchi keys sahifasida darajani tanlaydi.
         Miqdor — aynan shu keysda tushadigan son (olmos butun, kamida 1). Foizlar yig&apos;indisi 100% bo&apos;lishi kerak.</p>
+      <div className="rounded-xl border border-accent/40 bg-accent/5 p-3 flex flex-wrap items-center gap-2">
+        <span className="text-xs font-bold">🎨 Tayyor o&apos;yin buyumlari (14 ta, rasm bilan, qaytish ≈46%):</span>
+        <select className="input !py-1.5 !w-auto text-xs" value={presetGame} onChange={e => setPresetGame(e.target.value)}>
+          {ART_GAMES.map(g => <option key={g} value={g}>{g === "pubg" ? "PUBG" : g === "freefire" ? "Free Fire" : g === "cs2" ? "CS2" : "Standoff 2"}</option>)}
+        </select>
+        <button type="button" className="btn-accent !py-1.5 !px-3 text-xs" onClick={fillPreset}>To&apos;ldirish</button>
+      </div>
       <div className="flex gap-2">
         {RISKS.map(r => {
           const rt = rtpOf(r.id);
@@ -240,7 +255,7 @@ function SettingsEditor({ c, busy, onSave }: { c: Case; busy: boolean; onSave: (
           <div className="flex flex-wrap items-center gap-2">
             <button className="btn-ghost !py-1.5 text-xs" onClick={() => setRows({ ...rows, [lvl]: [...cur, { k: "jeton", amt: "1", pct: "0", name: "", img: "" }] })}>+ Sovrin qo&apos;shish</button>
             {lvl !== "low" && <button className="btn-ghost !py-1.5 text-xs text-lose" onClick={() => setRows({ ...rows, [lvl]: [] })}>Darajani o&apos;chirish</button>}
-            <span className={`ml-auto text-xs font-bold ${Math.abs(sum - 100) > 0.05 ? "text-lose" : "text-win"}`}>Jami: {+sum.toFixed(2)}%</span>
+            <span className={`ml-auto text-xs font-bold ${Math.abs(sum - 100) > 0.05 ? "text-lose" : "text-win"}`}>Jami: {+sum.toFixed(2)}% · {cur.length} ta</span>
           </div>
         </div>
       )}
@@ -249,9 +264,10 @@ function SettingsEditor({ c, busy, onSave }: { c: Case; busy: boolean; onSave: (
         <div><label className="label">Kunlik limit (bo&apos;sh = yo&apos;q)</label><input className="input" inputMode="numeric" value={limit} onChange={e => setLimit(e.target.value)} /></div>
       </div>
       <p className="text-xs text-muted">Akkaunt faqat 🎯 Maqsad bajarilganda tushadi (barcha darajalarda bir xil). Qaytish hisobida 1 jeton ≈ {JETON_RATE} olmos.</p>
+      {few.length > 0 && <p className="text-xs text-lose font-bold">Har darajada kamida {MIN_CASE_ITEMS} ta sovrin bo&apos;lishi kerak: {few.map(l => `${RISKS.find(r => r.id === l)!.name} (${rows[l].length})`).join(", ")}</p>}
       {bad.length > 0 && <p className="text-xs text-lose font-bold">Foizlar yig&apos;indisi 100% emas: {bad.map(l => RISKS.find(r => r.id === l)!.name).join(", ")}</p>}
       {loss.length > 0 && <p className="text-xs text-lose font-bold">⚠️ Zarar: {loss.map(l => RISKS.find(r => r.id === l)!.name).join(", ")} darajada o&apos;yinchiga keys narxidan ko&apos;p qaytadi — sayt pul yo&apos;qotadi!</p>}
-      <button disabled={busy || !rows.low.length || bad.length > 0} className="btn-accent w-full" onClick={() => (!loss.length || confirm("Diqqat: bu sozlamada sayt zarar ko'radi (o'yinchiga keys narxidan ko'p qaytadi). Baribir saqlaysizmi?")) && onSave({
+      <button disabled={busy || !rows.low.length || bad.length > 0 || few.length > 0} className="btn-accent w-full" onClick={() => (!loss.length || confirm("Diqqat: bu sozlamada sayt zarar ko'radi (o'yinchiga keys narxidan ko'p qaytadi). Baribir saqlaysizmi?")) && onSave({
         p_case: c.id, p_prizes: fromRows(rows.low, c.price), p_min_accounts: Number(min) || 1,
         p_account_share: c.account_share ?? 0.15, p_daily_limit: Number(limit) || 0,
         p_risk_prizes: { mid: fromRows(rows.mid, c.price), high: fromRows(rows.high, c.price) },
