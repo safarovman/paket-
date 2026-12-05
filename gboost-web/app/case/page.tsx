@@ -12,6 +12,8 @@ import ComingSoon from "@/components/ComingSoon";
 import PageHero, { EmptyState } from "@/components/PageHero";
 import Olmos, { Jeton, JetonIcon, OlmosIcon } from "@/components/Olmos";
 import { GameIcon } from "@/components/Icon";
+import JackpotReveal from "@/components/JackpotReveal";
+import { setSoundOn, sfxOpen, sfxTick, sfxWin, soundOn, unlockAudio } from "@/lib/caseSound";
 
 type Item = Pick<Account, "id" | "title" | "game" | "rank" | "image_url" | "price"> & { images?: string[] | null; frame?: string | null };
 type Tile = { kind: "olmos" | "jeton"; n: number } | { kind: "account"; acc: Item };
@@ -78,6 +80,10 @@ function CasePage({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const [code, setCode] = useState<{ code: string; title: string; id: string } | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
+  const stripRef = useRef<HTMLDivElement>(null);
+  const [skip, setSkip] = useState(false);
+  const [sound, setSound] = useState(true);
+  useEffect(() => { setSound(soundOn()); }, []);
 
   const load = useCallback(async () => {
     const [{ data: cs }, { data: acc }, { data: inf }] = await Promise.all([
@@ -115,7 +121,8 @@ function CasePage({ id }: { id: string }) {
   const open = async () => {
     if (!user) { window.location.href = "/login"; return; }
     if (!c) return;
-    setMsg(""); setRes(null); setSpinning(true);
+    unlockAudio(); sfxOpen();
+    setMsg(""); setRes(null); setSkip(false); setSpinning(true);
     const { data, error } = await supabase.rpc("open_case", { p_case: c.id });
     if (error) { setMsg(errText(error)); setSpinning(false); load(); return; }
     const r = data as Result;
@@ -126,7 +133,22 @@ function CasePage({ id }: { id: string }) {
     const w = boxRef.current?.clientWidth ?? 800;
     const jitter = (Math.random() - 0.5) * 100;
     requestAnimationFrame(() => requestAnimationFrame(() => { setAnim(true); setOffset(WIN_INDEX * CELL + 70 - w / 2 + jitter); }));
-    setTimeout(() => { setRes(r); setSpinning(false); refresh(); load(); }, 6600);
+    // Har katak markaziy chiziqdan o'tganda "chiq" ovozi
+    const t0 = performance.now(); let lastIdx = -1, lastT = t0;
+    const tick = () => {
+      const el = stripRef.current; if (!el) return;
+      const x = -new DOMMatrixReadOnly(getComputedStyle(el).transform).m41;
+      const idx = Math.floor((x + w / 2) / CELL);
+      const now = performance.now();
+      if (lastIdx >= 0 && idx !== lastIdx) { sfxTick(Math.min(1, 60 / Math.max(16, now - lastT))); lastT = now; }
+      lastIdx = idx;
+      if (now - t0 < 6300) requestAnimationFrame(tick);
+    };
+    setTimeout(() => requestAnimationFrame(tick), 60);
+    setTimeout(() => {
+      setRes(r); setSpinning(false); refresh(); load();
+      if (r.kind !== "account") sfxWin(r.kind === "jeton" && r.amount >= 12 * info!.scale);
+    }, 6600);
   };
 
   const sell = async () => {
@@ -168,7 +190,7 @@ function CasePage({ id }: { id: string }) {
         <div className="absolute left-1/2 top-0 bottom-0 w-[3px] -translate-x-1/2 bg-accent z-20 shadow-[0_0_16px_#FFC83D]" />
         <div className="absolute left-1/2 -translate-x-1/2 top-0 z-20 w-0 h-0 border-x-[10px] border-x-transparent border-t-[12px] border-t-accent" />
         <div className="absolute left-1/2 -translate-x-1/2 bottom-0 z-20 w-0 h-0 border-x-[10px] border-x-transparent border-b-[12px] border-b-accent" />
-        <div className="flex gap-2 h-full items-center"
+        <div ref={stripRef} className="flex gap-2 h-full items-center"
           style={{ transform: `translateX(${-offset}px)`, transition: anim ? "transform 6.2s cubic-bezier(.08,.6,.12,1)" : "none" }}>
           {strip.map((t, i) => <TileView key={i} t={t} />)}
         </div>
@@ -190,24 +212,24 @@ function CasePage({ id }: { id: string }) {
             {spinning ? "Aylanmoqda…" : !info.ready ? "Akkaunt kutilmoqda" : user ? <>Ochish • <Olmos n={c.price} /></> : "Ochish uchun kiring"}
           </button>
         )}
+        <button type="button" onClick={() => { const v = !sound; setSound(v); setSoundOn(v); if (v) unlockAudio(); }}
+          className="text-xs font-bold text-muted hover:text-white">{sound ? "🔊 Ovoz yoqilgan" : "🔇 Ovoz o'chirilgan"}</button>
         {msg && <p className="text-sm font-bold text-center">{msg}</p>}
         <p className="text-[11px] text-muted text-center max-w-md">Natija serverda tasodifiy aniqlanadi. Ehtimollar pastda ochiq ko&apos;rsatilgan. 18 yoshdan katta foydalanuvchilar uchun.</p>
       </div>
 
       {/* Natija */}
-      {res && (
+      {res && res.kind === "account" && res.account && (
+        <JackpotReveal key={res.account.id} account={res.account} caseImage={c.image_url} caseColor={c.color} onSkip={() => setSkip(true)} skip={skip}>
+          <button onClick={keep} disabled={busy} className="btn-accent">Akkauntni olish</button>
+          <button onClick={sell} disabled={busy} className="btn-ghost">Olmosga almashtirish +{som(res.account.price)}</button>
+        </JackpotReveal>
+      )}
+      {res && res.kind !== "account" && (
         <div className="fixed inset-0 z-[60] bg-black/70 backdrop-blur-sm grid place-items-center p-4 animate-fade-in">
           <div className="panel w-full max-w-sm p-6 text-center">
             <p className="text-xs font-extrabold uppercase text-muted">Sizga tushdi!</p>
-            {res.kind === "account" && res.account ? (
-              <>
-                <div className="my-4"><AccountCard a={res.account} /></div>
-                <div className="grid gap-2">
-                  <button onClick={keep} disabled={busy} className="btn-accent">Akkauntni olish</button>
-                  <button onClick={sell} disabled={busy} className="btn-ghost">Olmosga almashtirish +{som(res.account.price)}</button>
-                </div>
-              </>
-            ) : (
+            {(
               <>
                 <div className="my-6 flex flex-col items-center">
                   {res.kind === "jeton" ? <JetonIcon className="w-24 h-24" /> : <OlmosIcon className="w-24 h-24" />}
