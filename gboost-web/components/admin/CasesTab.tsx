@@ -169,13 +169,14 @@ export default function CasesTab({ cases, pool, busy, onSave, onSettings, onGoal
 }
 
 
-type Row = { k: CasePrize["k"]; amt: string; pct: string };
+type Row = { k: CasePrize["k"]; amt: string; pct: string; name: string; img: string };
 const toRows = (pr: CasePrize[], price: number): Row[] => {
   const W = pr.reduce((t, p) => t + p.w, 0) || 1;
-  return pr.map(p => ({ k: p.k, amt: String(Math.max(1, Math.round(p.n * price / 30))), pct: String(+(p.w / W * 100).toFixed(2)) }));
+  return pr.map(p => ({ k: p.k, amt: String(Math.max(1, Math.round(p.n * price / 30))), pct: String(+(p.w / W * 100).toFixed(2)), name: p.name ?? "", img: p.img ?? "" }));
 };
 const fromRows = (rows: Row[], price: number): CasePrize[] =>
-  rows.map(r => ({ k: r.k, n: +(Number(r.amt) * 30 / price).toFixed(4), w: Number(r.pct) }))
+  rows.map(r => ({ k: r.k, n: +(Number(r.amt) * 30 / price).toFixed(4), w: Number(r.pct),
+    ...(r.name.trim() ? { name: r.name.trim() } : {}), ...(r.img ? { img: r.img } : {}) }))
       .filter(p => p.n > 0 && p.w > 0);
 
 function SettingsEditor({ c, busy, onSave }: { c: Case; busy: boolean; onSave: (a: Record<string, unknown>) => Promise<boolean> }) {
@@ -221,7 +222,8 @@ function SettingsEditor({ c, busy, onSave }: { c: Case; busy: boolean; onSave: (
         <div className="space-y-2">
           <div className="grid grid-cols-[100px_1fr_1fr_auto] gap-2 text-[11px] text-muted px-1"><span>Tur</span><span>Miqdor</span><span>Tushish foizi, %</span><span /></div>
           {cur.map((r, i) => (
-            <div key={i} className="grid grid-cols-[100px_1fr_1fr_auto] gap-2 items-center text-sm">
+            <div key={i} className="rounded-xl border border-line p-2 space-y-2">
+            <div className="grid grid-cols-[100px_1fr_1fr_auto] gap-2 items-center text-sm">
               <select className="input !py-2" value={r.k} onChange={e => set(i, "k", e.target.value)}>
                 <option value="olmos">Olmos</option><option value="jeton">Jeton</option>
               </select>
@@ -229,9 +231,14 @@ function SettingsEditor({ c, busy, onSave }: { c: Case; busy: boolean; onSave: (
               <input className="input !py-2" inputMode="decimal" value={r.pct} onChange={e => set(i, "pct", e.target.value.replace(",", "."))} placeholder="%" />
               <button className="btn-ghost !py-2 !px-3" onClick={() => setRows({ ...rows, [lvl]: cur.filter((_, j) => j !== i) })}>×</button>
             </div>
+            <div className="grid grid-cols-[auto_1fr] gap-2 items-center">
+              <PrizeImage value={r.img} onChange={v => setRows(x => ({ ...x, [lvl]: x[lvl].map((q, j) => j === i ? { ...q, img: v } : q) }))} />
+              <input className="input !py-2 text-sm" value={r.name} onChange={e => set(i, "name", e.target.value)} placeholder="Ko'rinish nomi (ixtiyoriy), masalan: Oltin pichoq" />
+            </div>
+            </div>
           ))}
           <div className="flex flex-wrap items-center gap-2">
-            <button className="btn-ghost !py-1.5 text-xs" onClick={() => setRows({ ...rows, [lvl]: [...cur, { k: "jeton", amt: "1", pct: "0" }] })}>+ Sovrin qo&apos;shish</button>
+            <button className="btn-ghost !py-1.5 text-xs" onClick={() => setRows({ ...rows, [lvl]: [...cur, { k: "jeton", amt: "1", pct: "0", name: "", img: "" }] })}>+ Sovrin qo&apos;shish</button>
             {lvl !== "low" && <button className="btn-ghost !py-1.5 text-xs text-lose" onClick={() => setRows({ ...rows, [lvl]: [] })}>Darajani o&apos;chirish</button>}
             <span className={`ml-auto text-xs font-bold ${Math.abs(sum - 100) > 0.05 ? "text-lose" : "text-win"}`}>Jami: {+sum.toFixed(2)}%</span>
           </div>
@@ -423,5 +430,19 @@ function ExchangeSettings() {
           : r < JETON_RATE ? " Kurs pastroq bo'lsa, o'yinchilar jetonni ko'proq akkauntga almashtiradi — bu sayt uchun foydaliroq." : ""}
         {msg && <b className="ml-2">{msg}</b>}</p>
     </div>
+  );
+}
+
+function PrizeImage({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [up, setUp] = useState(false);
+  return (
+    <label title="Sovrin rasmi (shaffof PNG)" className={`relative w-12 h-12 rounded-lg border border-dashed border-line bg-white/5 grid place-items-center cursor-pointer overflow-hidden ${up ? "opacity-50" : ""}`}>
+      {value ? <img src={value} alt="" className="w-full h-full object-contain" /> : <span className="text-[10px] text-muted text-center leading-tight">{up ? "…" : "+ rasm"}</span>}
+      <input type="file" accept="image/*" className="hidden" onChange={async e => {
+        const f = e.target.files?.[0]; e.target.value = ""; if (!f) return;
+        setUp(true); try { onChange(await uploadImage(f)); } catch (err) { alert(errText(err)); } setUp(false);
+      }} />
+      {value && <button type="button" className="absolute top-0 right-0 bg-black/70 text-[10px] px-1" onClick={e => { e.preventDefault(); onChange(""); }}>×</button>}
+    </label>
   );
 }

@@ -16,7 +16,7 @@ import JackpotReveal from "@/components/JackpotReveal";
 import { setSoundOn, sfxOpen, sfxTick, sfxWin, soundOn, unlockAudio } from "@/lib/caseSound";
 
 type Item = Pick<Account, "id" | "title" | "game" | "rank" | "image_url" | "price"> & { images?: string[] | null; frame?: string | null };
-type Tile = { kind: "olmos" | "jeton"; n: number } | { kind: "account"; acc: Item };
+type Tile = { kind: "olmos" | "jeton"; n: number; img?: string; name?: string } | { kind: "account"; acc: Item };
 type Info = { accounts: number; min_accounts: number; ready: boolean; account_chance: number; scale: number; goal?: number | null; progress?: number };
 type Result = { kind: "olmos" | "jeton" | "account"; amount: number; account: Item | null };
 
@@ -73,6 +73,7 @@ function CasePage({ id }: { id: string }) {
   const [info, setInfo] = useState<Info | null>(null);
   const [strip, setStrip] = useState<Tile[]>([]);
   const [risk, setRisk] = useState<Risk>("low");
+  const [winPrize, setWinPrize] = useState<Extract<Tile, { kind: "olmos" | "jeton" }> | null>(null);
   const [offset, setOffset] = useState(0);
   const [anim, setAnim] = useState(false);
   const [spinning, setSpinning] = useState(false);
@@ -113,9 +114,9 @@ function CasePage({ id }: { id: string }) {
   const randomTile = useCallback((): Tile => {
     let r = Math.random();
     for (const x of odds.accs) { r -= x.chance; if (r <= 0) return { kind: "account", acc: x.a }; }
-    for (const x of odds.prizes) { r -= x.chance; if (r <= 0) return { kind: x.p.k, n: x.n }; }
+    for (const x of odds.prizes) { r -= x.chance; if (r <= 0) return { kind: x.p.k, n: x.n, img: x.p.img, name: x.p.name }; }
     const last = odds.prizes[0];
-    return last ? { kind: last.p.k, n: last.n } : { kind: "olmos", n: 1 };
+    return last ? { kind: last.p.k, n: last.n, img: last.p.img, name: last.p.name } : { kind: "olmos", n: 1 };
   }, [odds]);
   useEffect(() => { if (!spinning && odds.prizes.length) setStrip(Array.from({ length: STRIP }, randomTile)); /* eslint-disable-next-line */ }, [odds]);
 
@@ -127,7 +128,9 @@ function CasePage({ id }: { id: string }) {
     const { data, error } = await supabase.rpc("open_case", { p_case: c.id, p_risk: risk });
     if (error) { setMsg(errText(error)); setSpinning(false); load(); return; }
     const r = data as Result;
-    const win: Tile = r.kind === "account" && r.account ? { kind: "account", acc: r.account } : { kind: r.kind as "olmos" | "jeton", n: r.amount };
+    const win: Tile = r.kind === "account" && r.account ? { kind: "account", acc: r.account } : (() => { const m = odds.prizes.find(x => x.p.k === r.kind && x.n === r.amount)?.p;
+        return { kind: r.kind as "olmos" | "jeton", n: r.amount, img: m?.img, name: m?.name }; })();
+    setWinPrize(win.kind === "account" ? null : win);
     const s = Array.from({ length: STRIP }, randomTile);
     s[WIN_INDEX] = win;
     setAnim(false); setOffset(0); setStrip(s);
@@ -253,7 +256,10 @@ function CasePage({ id }: { id: string }) {
             {(
               <>
                 <div className="my-6 flex flex-col items-center">
-                  {res.kind === "jeton" ? <JetonIcon className="w-24 h-24" /> : <OlmosIcon className="w-24 h-24" />}
+                  {winPrize?.img
+                    ? <img src={winPrize.img} alt="" className="h-36 max-w-full object-contain drop-shadow-[0_0_24px_rgba(255,200,61,.45)] animate-fade-in" />
+                    : res.kind === "jeton" ? <JetonIcon className="w-24 h-24" /> : <OlmosIcon className="w-24 h-24" />}
+                  {winPrize?.name && <p className="font-black text-lg mt-2">{winPrize.name}</p>}
                   <p className="text-4xl font-black text-accent mt-3">+{num(res.amount)} {res.kind === "jeton" ? "jeton" : "olmos"}</p>
                   {res.kind === "jeton" && <p className="text-xs text-muted mt-2">Jetonlarni bozordagi akkauntlarga almashtirasiz. Sizda: <Jeton n={profile?.jetons} /></p>}
                 </div>
@@ -286,8 +292,9 @@ function CasePage({ id }: { id: string }) {
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
         {odds.prizes.map((x, i) => (
           <div key={i} className="panel p-3 text-center">
-            <div className="flex justify-center">{x.p.k === "jeton" ? <JetonIcon className="w-10 h-10" /> : <OlmosIcon className="w-10 h-10" />}</div>
-            <p className="font-black mt-1">{num(x.n)} {x.p.k}</p>
+            <div className="flex justify-center h-14 items-center">{x.p.img ? <img src={x.p.img} alt="" className="max-h-14 max-w-full object-contain" /> : x.p.k === "jeton" ? <JetonIcon className="w-10 h-10" /> : <OlmosIcon className="w-10 h-10" />}</div>
+            {x.p.name && <p className="text-xs font-bold mt-1 line-clamp-1">{x.p.name}</p>}
+            <p className={x.p.name ? "text-xs font-black text-accent" : "font-black mt-1"}>{num(x.n)} {x.p.k}</p>
             <p className="text-[11px] text-muted">{pct(x.chance)}</p>
           </div>
         ))}
@@ -330,6 +337,20 @@ function TileView({ t }: { t: Tile }) {
         {t.acc.image_url ? <img src={t.acc.image_url} alt="" className="relative h-16 w-full object-cover rounded-md" /> : <GameIcon game={t.acc.game} className="relative w-12 h-12" />}
         <p className="relative text-[11px] font-bold text-center mt-2 line-clamp-2">{t.acc.title}</p>
         <p className="relative text-[11px] font-black text-accent">AKKAUNT</p>
+      </div>
+    );
+  }
+  if (t.img) {
+    const r = rarity(t.n * (t.kind === "jeton" ? 5 : 1));
+    return (
+      <div className="relative shrink-0 w-[140px] h-[170px] rounded-xl bg-panel overflow-hidden flex flex-col items-center justify-center p-2">
+        <div className="absolute inset-0 opacity-40" style={{ background: `radial-gradient(circle at 50% 42%, ${r.color}, transparent 70%)` }} />
+        <div className="absolute inset-x-0 bottom-0 h-1" style={{ background: r.color }} />
+        <img src={t.img} alt="" className="relative h-20 w-full object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,.6)]" draggable={false} />
+        {t.name && <p className="relative text-[11px] font-bold text-center mt-1.5 line-clamp-1">{t.name}</p>}
+        <p className="relative mt-0.5 flex items-center gap-1 text-[12px] font-black text-accent">
+          {t.kind === "jeton" ? <JetonIcon className="w-3.5 h-3.5" /> : <OlmosIcon className="w-3.5 h-3.5" />}{num(t.n)}
+        </p>
       </div>
     );
   }

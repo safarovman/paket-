@@ -44,7 +44,11 @@ export interface Case {
   goal_progress?: number;
 }
 /** Keys sovrini: olmos yoki jeton; n — 30 olmoslik keys uchun miqdor (keys narxiga mutanosib), w — og'irlik */
-export interface CasePrize { k: "olmos" | "jeton"; n: number; w: number }
+export interface CasePrize {
+  k: "olmos" | "jeton"; n: number; w: number;
+  /** Ixtiyoriy ko'rinish: sovrin "buyum" sifatida ko'rsatiladi (masalan pichoq rasmi), qiymati baribir n olmos/jeton */
+  name?: string; img?: string;
+}
 /** Xavf darajalari: past — tez-tez kichik; yuqori — ko'pincha juda kichik, kamdan-kam juda katta */
 export type Risk = "low" | "mid" | "high";
 export const RISKS: { id: Risk; name: string; hint: string }[] = [
