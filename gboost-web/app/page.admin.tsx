@@ -79,7 +79,7 @@ export default function AdminPage() {
     setCases((cs.data ?? []) as Case[]);
     const acc = (ls.data ?? []) as Account[];
     setListed(acc);
-    setPool(acc.filter(a => a.status === "pool" && a.case_id).map(a => ({ case_id: a.case_id as string, price: a.price })));
+    setPool(acc.filter(a => a.status === "pool" && a.case_id).map(a => ({ case_id: a.case_id as string, price: a.price, id: a.id, title: a.title })));
     setUsers((us.data ?? []) as ProfileRow[]);
     setAdmins((ad.data ?? []) as AdminOpt[]);
   }, []);
@@ -262,7 +262,7 @@ export default function AdminPage() {
       {tab === "add" && <AddAccountTab cases={cases} admins={adminOpts} me={profile.id} myTelegram={profile.telegram ?? null} busy={busy} rpc={rpc} after={after} />}
       {tab === "listed" && <ListedTab accounts={listed} cases={cases} users={byId} admins={adminOpts} adminById={adminById} me={profile.id} busy={busy} rpc={rpc} />}
       {tab === "auctions" && <AuctionsTab />}
-      {tab === "cases" && <CasesTab cases={cases} pool={pool} busy={busy} onSave={args => rpc("admin_save_case", args, "Keys saqlandi")} onSettings={args => rpc("admin_case_settings", args, "Sovrinlar saqlandi")} />}
+      {tab === "cases" && <CasesTab cases={cases} pool={pool} busy={busy} onSave={args => rpc("admin_save_case", args, "Keys saqlandi")} onSettings={args => rpc("admin_case_settings", args, "Sovrinlar saqlandi")} onGoal={args => rpc("admin_case_goal", args, "Maqsad saqlandi")} onRefresh={load} />}
       {tab === "users" && <UsersTab users={users} me={profile.id} busy={busy} rpc={rpc} after={after} onHistory={setHistory} />}
       {tab === "bans" && <BansTab after={after} />}
       {tab === "settings" && <SettingsTab me={profile.id} />}
