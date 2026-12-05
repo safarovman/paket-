@@ -187,6 +187,7 @@ function SettingsEditor({ c, busy, onSave }: { c: Case; busy: boolean; onSave: (
   const set = (i: number, k: keyof Row, v: string) => setRows({ ...rows, [lvl]: cur.map((r, j) => j === i ? { ...r, [k]: v } : r) });
   const rtpOf = (l: Risk) => { const pr = fromRows(rows[l], c.price); return pr.length ? prizeEv(pr, c.price) / c.price : null; };
   const sums = (l: Risk) => rows[l].reduce((t, r) => t + (Number(r.pct) || 0), 0);
+  const loss = (["low", "mid", "high"] as Risk[]).filter(l => (rtpOf(l) ?? 0) > 1);
   const bad = (["low", "mid", "high"] as Risk[]).filter(l => rows[l].length && Math.abs(sums(l) - 100) > 0.05);
 
   return (
@@ -237,7 +238,8 @@ function SettingsEditor({ c, busy, onSave }: { c: Case; busy: boolean; onSave: (
       </div>
       <p className="text-xs text-muted">Akkaunt faqat 🎯 Maqsad bajarilganda tushadi (barcha darajalarda bir xil). Qaytish hisobida 1 jeton ≈ {JETON_RATE} olmos.</p>
       {bad.length > 0 && <p className="text-xs text-lose font-bold">Foizlar yig&apos;indisi 100% emas: {bad.map(l => RISKS.find(r => r.id === l)!.name).join(", ")}</p>}
-      <button disabled={busy || !rows.low.length || bad.length > 0} className="btn-accent w-full" onClick={() => onSave({
+      {loss.length > 0 && <p className="text-xs text-lose font-bold">⚠️ Zarar: {loss.map(l => RISKS.find(r => r.id === l)!.name).join(", ")} darajada o&apos;yinchiga keys narxidan ko&apos;p qaytadi — sayt pul yo&apos;qotadi!</p>}
+      <button disabled={busy || !rows.low.length || bad.length > 0} className="btn-accent w-full" onClick={() => (!loss.length || confirm("Diqqat: bu sozlamada sayt zarar ko'radi (o'yinchiga keys narxidan ko'p qaytadi). Baribir saqlaysizmi?")) && onSave({
         p_case: c.id, p_prizes: fromRows(rows.low, c.price), p_min_accounts: Number(min) || 1,
         p_account_share: c.account_share ?? 0.15, p_daily_limit: Number(limit) || 0,
         p_risk_prizes: { mid: fromRows(rows.mid, c.price), high: fromRows(rows.high, c.price) },
