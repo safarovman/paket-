@@ -18,7 +18,8 @@ export function caseEconomy(c: Case, poolPrices: number[]) {
   const W = prizes.reduce((s, p) => s + p.w, 0) || 1;
   const prizeEv = prizes.reduce((s, p) => s + p.w * Math.max(1, Math.round(p.n * scale)) * (p.k === "jeton" ? JETON_RATE : 1), 0) / W;
   const avg = poolPrices.length ? poolPrices.reduce((a, b) => a + b, 0) / poolPrices.length : 0;
-  const pAcc = !avg ? 0 : c.goal ? Math.min(1, c.price / c.goal) : Math.min(0.05, (c.account_share ?? 0.15) * c.price / avg);
+  // Akkaunt faqat maqsad bajarilganda tushadi
+  const pAcc = !avg || !c.goal ? 0 : Math.min(1, c.price / c.goal);
   const ev = (1 - pAcc) * prizeEv + pAcc * avg;
   return { ev, rtp: c.price ? ev / c.price : 0, pAcc, avg };
 }
@@ -86,7 +87,7 @@ export default function CasesTab({ cases, pool, busy, onSave, onSettings, onGoal
                 <p className="text-xs text-muted">{game(c.game).icon} {game(c.game).name} • narx <b className="text-accent">{som(c.price)}</b></p>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs mt-2">
                   <span>Akkauntlar qiymati: <b>{som(s.total)}</b></span>
-                  <span>{c.goal ? <>Akkaunt: <b>har {Math.ceil(c.goal / c.price)}-spinda</b></> : <>Akkaunt tushish ehtimoli: <b>{(s.e.pAcc * 100).toFixed(2)}%</b></>}</span>
+                  <span>{c.goal ? <>Akkaunt: <b>har {Math.ceil(c.goal / c.price)}-spinda</b></> : <span className="text-lose">Maqsad yo&apos;q — akkaunt tushmaydi</span>}</span>
                   <span>O&apos;rtacha qaytish: <b>{(s.e.rtp * 100).toFixed(0)}%</b></span>
                   <span className={edge >= 0 ? "text-win" : "text-lose"}>
                     Sayt foydasi ≈ <b>{edge.toFixed(0)}%</b>{edge < 0 && " ⚠️ zarar!"}
@@ -168,12 +169,11 @@ function SettingsEditor({ c, busy, onSave }: { c: Case; busy: boolean; onSave: (
         })}
         <button className="btn-ghost !py-1.5 text-xs" onClick={() => setRows([...rows, { k: "jeton", n: "1", w: "5" }])}>+ Sovrin qo&apos;shish</button>
       </div>
-      <div className="grid sm:grid-cols-3 gap-3">
+      <div className="grid sm:grid-cols-2 gap-3">
         <div><label className="label">Kamida akkaunt (qulf)</label><input className="input" inputMode="numeric" value={min} onChange={e => setMin(e.target.value)} /></div>
-        <div><label className="label">Akkauntlar ulushi, %</label><input className="input" inputMode="decimal" value={share} onChange={e => setShare(e.target.value)} /></div>
         <div><label className="label">Kunlik limit (bo&apos;sh = yo&apos;q)</label><input className="input" inputMode="numeric" value={limit} onChange={e => setLimit(e.target.value)} /></div>
       </div>
-      <p className="text-xs text-muted">Akkauntlar ulushi — keys narxining qancha qismi akkaunt yutuqlariga ketadi (ehtimol 5% dan oshmaydi).
+      <p className="text-xs text-muted">Akkaunt faqat 🎯 Maqsad bajarilganda tushadi.
         Taxminiy qaytish: <b>{(preview.rtp * 100).toFixed(0)}%</b> • sayt foydasi ≈ <b className={preview.rtp <= 1 ? "text-win" : "text-lose"}>{((1 - preview.rtp) * 100).toFixed(0)}%</b></p>
       <button disabled={busy || prizes.length === 0} className="btn-accent w-full" onClick={() => onSave({
         p_case: c.id, p_prizes: prizes, p_min_accounts: Number(min) || 3,
@@ -238,7 +238,7 @@ function GoalBox({ c, m, pool, busy, onGoal, onDone }: {
       <div className="rounded-xl border border-line p-3 space-y-2">
         <p className="font-extrabold text-sm">🎯 Maqsad</p>
         <p className="text-xs text-muted">Keys shuncha olmos oqizganda akkaunt o&apos;sha spinni qilgan odamga tushadi (faqat bittasiga).
-          Bo&apos;sh qoldirsangiz — oddiy tasodifiy ehtimol.</p>
+          Maqsad qo&apos;yilmasa akkaunt umuman tushmaydi (faqat olmos/jeton).</p>
         <div className="flex gap-2">
           <input className="input !py-2" inputMode="numeric" placeholder="masalan 1000" value={goal} onChange={e => setGoal(e.target.value.replace(/\D/g, ""))} />
           <button disabled={busy} className="btn-accent !py-2 whitespace-nowrap" onClick={() => onGoal(g)}>{g ? "Qo'yish" : "O'chirish"}</button>
