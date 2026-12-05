@@ -12,7 +12,7 @@ import { setSoundOn, sfxBoom, sfxCash, sfxGem, soundOn, unlockAudio } from "@/li
 interface Cfg { enabled: boolean; rtp: number; min: number; max: number; max_win: number; min_bombs?: number }
 interface Game {
   id: string; bet: number; bombs: number; opened: number[]; status: "active" | "won" | "lost"; payout: number;
-  mult: number; next_mult: number | null; mines: number[] | null; jetons: number; boom?: number;
+  rtp?: number; mult: number; next_mult: number | null; mines: number[] | null; jetons: number; boom?: number;
 }
 interface Recent { username: string | null; bet: number; bombs: number; status: string; payout: number; mult: number }
 
@@ -56,6 +56,7 @@ export default function MinesPage() {
   const [recent, setRecent] = useState<Recent[]>([]);
   const [sound, setSound] = useState(true);
   const [shake, setShake] = useState(false);
+  const [liveRtp, setLiveRtp] = useState<number | null>(null);
 
   const loadRecent = useCallback(() => {
     supabase.rpc("mines_recent").then(({ data }) => setRecent((data as Recent[]) || []));
@@ -70,6 +71,12 @@ export default function MinesPage() {
     loadRecent();
   }, [loadRecent]);
 
+  // Joriy qaytish foizi (o'yinchilar soniga qarab o'zgaradi) — koeffitsiyentlar jadvali uchun
+  const loadRtp = useCallback(() => {
+    supabase.rpc("mines_rtp").then(({ data }) => { const r = (data as { rtp?: number } | null)?.rtp; if (r) setLiveRtp(Number(r)); });
+  }, []);
+  useEffect(() => { loadRtp(); const t = setInterval(loadRtp, 20000); return () => clearInterval(t); }, [loadRtp]);
+
   useEffect(() => {
     if (!user) return;
     supabase.rpc("mines_state").then(({ data }) => { if (data) { const g = data as Game; setGame(g); setBombs(g.bombs); setBet(g.bet); } });
@@ -78,7 +85,7 @@ export default function MinesPage() {
   const active = game?.status === "active";
   const have = active ? (game?.jetons ?? 0) : (profile?.jetons ?? 0);
   const minB = cfg?.min_bombs ?? 1;
-  const rtp = cfg?.rtp ?? 0.9;
+  const rtp = active && game?.rtp ? Number(game.rtp) : (liveRtp ?? cfg?.rtp ?? 0.9);
   const ladder = useMemo(() => Array.from({ length: 25 - bombs }, (_, i) => mult(bombs, i + 1, rtp)), [bombs, rtp]);
   const openedN = game?.opened.length ?? 0;
   const curMult = active ? game!.mult : 0;
@@ -93,7 +100,7 @@ export default function MinesPage() {
   };
 
   const start = async () => {
-    unlockAudio();
+    unlockAudio(); loadRtp();
     const g = await call("mines_start", { p_bet: bet, p_bombs: bombs });
     if (g) { setGame(g); refresh(); }
   };
@@ -222,7 +229,8 @@ export default function MinesPage() {
               <span key={i} className={clsx("shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-black border",
                 active && i + 1 === openedN ? "bg-accent text-[#1B1400] border-accent"
                   : active && i + 1 === openedN + 1 ? "border-accent/70 text-accent bg-accent/10"
-                  : i + 1 <= openedN && active ? "border-line text-white/40" : "border-line text-muted bg-panel")}>
+                  : i + 1 <= openedN && active ? "border-line text-white/40"
+                  : m < 1 ? "border-line text-lose/70 bg-panel" : "border-line text-muted bg-panel")}>
                 ×{fx(m)}
               </span>
             ))}

@@ -68,7 +68,7 @@ export default function GamesPage() {
           img={hub.case_img ?? "/mascot/spin.webp"} fallback={null} />
         <GameCard href="/mines" tag="Yangi" title="Bombalar" glow="rgba(255,77,106,.5)"
           text="Jeton tiking, kataklarni oching va bombadan qoching."
-          img={hub.mines_img} fallback={<MinesArt />} />
+          img={hub.mines_img ?? "/games/mines.webp"} fallback={<MinesArt />} />
       </div>
     </div>
   );
