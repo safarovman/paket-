@@ -260,11 +260,12 @@ function CasePage({ id }: { id: string }) {
       ) : null}
       {items.length > 0 && (
         <>
-          <p className="label mt-6">{info.goal ? "Keysdagi akkauntlar" : <>Akkauntlar (jami {pct(info.ready ? info.account_chance : 0)})</>}</p>
+          <p className="label mt-6">Keysdagi akkauntlar</p>
+          {!info.goal && <p className="text-xs text-muted mb-3">Akkaunt faqat keys maqsadi qo&apos;yilib, u bajarilganda tushadi. Hozircha maqsad yo&apos;q.</p>}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             {odds.accs.map(x => (
               <AccountCard key={x.a.id} a={x.a} compact
-                footer={info.goal ? undefined : <p className="text-[11px] text-muted">Ehtimol: <b className="text-white">{pct(x.chance)}</b></p>} />
+                />
             ))}
           </div>
         </>
