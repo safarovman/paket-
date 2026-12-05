@@ -54,7 +54,7 @@ export default function Navbar() {
                 <span className="text-sm font-black text-accent">{profile?.public_id ?? "…"}</span>
               </Link>
               {(profile?.jetons ?? 0) > 0 && (
-                <Link href="/case" title="Jetonlaringiz — akkauntga almashtiriladi"
+                <Link href="/wallet#jeton" title="Jetonlaringiz — olmosga yoki akkauntga almashtiriladi"
                   className="hidden sm:flex items-center rounded-xl bg-panel border border-line px-3 py-2 text-sm font-extrabold text-[#F5D58A]">
                   <Jeton n={profile?.jetons} icon="w-4 h-4" />
                 </Link>

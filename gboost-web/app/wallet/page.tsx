@@ -10,6 +10,7 @@ import CodeCard from "@/components/CodeCard";
 import Icon from "@/components/Icon";
 import PageHero from "@/components/PageHero";
 import Olmos, { OlmosIcon } from "@/components/Olmos";
+import JetonExchange from "@/components/JetonExchange";
 
 const PRESETS = [12, 30, 60, 120, 300]; // olmos
 
@@ -148,6 +149,8 @@ export default function WalletPage() {
             ))}
             <p className="text-xs text-muted">Kartadan avtomatik to&apos;ldirish tez orada qo&apos;shiladi — to&apos;lov qilishingiz bilan olmoslar darhol balansga tushadi.</p>
           </div>
+
+          <JetonExchange />
 
           <History title="To'ldirishlar tarixi" rows={deps.map(d => ({ id: d.id, a: d.amount, s: d.status, sub: `${d.method === "telegram" ? "Telegram (admin)" : PAY_METHODS.find(m => m.id === d.method)?.name ?? d.method} • ${ago(d.created_at)} oldin` }))} />
         </div>

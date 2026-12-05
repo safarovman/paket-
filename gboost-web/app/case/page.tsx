@@ -259,7 +259,10 @@ function CasePage({ id }: { id: string }) {
                 </div>
                 <div className="grid gap-2">
                   {enough && <button onClick={() => { setRes(null); open(); }} className="btn-accent">Yana ochish • <Olmos n={c.price} /></button>}
-                  {res.kind === "jeton" && <Link href="/market" className="btn-ghost">Akkauntga almashtirish</Link>}
+                  {res.kind === "jeton" && <div className="grid grid-cols-2 gap-2">
+                    <Link href="/wallet#jeton" className="btn-ghost !px-2">Olmosga almashtirish</Link>
+                    <Link href="/market" className="btn-ghost !px-2">Akkauntga almashtirish</Link>
+                  </div>}
                   <button onClick={() => setRes(null)} className="btn-ghost">Yopish</button>
                 </div>
               </>

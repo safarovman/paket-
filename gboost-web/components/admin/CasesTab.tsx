@@ -82,6 +82,7 @@ export default function CasesTab({ cases, pool, busy, onSave, onSettings, onGoal
               <p className={`font-black text-lg ${totals.profit >= 0 ? "text-win" : "text-lose"}`}>{som(Math.round(totals.profit))}</p></div>
           </div>
         )}
+        <ExchangeSettings />
         {cases.length === 0 && <Empty text="Hali keys yo'q — o'ngdagi forma orqali yarating" />}
         {cases.map(c => {
           const s = stats[c.id] ?? { n: 0, total: 0, e: caseEconomy(c, []) };
@@ -385,6 +386,38 @@ function CaseImage({ value, onChange }: { value: string; onChange: (v: string) =
       </div>
       <p className="text-[11px] text-muted mt-1">Yoki Ctrl+V bilan rasmni joylang. Shaffof fonli PNG eng chiroyli chiqadi.</p>
       {err && <p className="text-xs text-lose mt-1">{err}</p>}
+    </div>
+  );
+}
+
+function ExchangeSettings() {
+  const [rate, setRate] = useState(""); const [min, setMin] = useState(""); const [on, setOn] = useState(true);
+  const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    supabase.from("site_settings").select("value").eq("key", "jeton_exchange").maybeSingle().then(({ data }) => {
+      const v = data?.value as { rate: number; min: number; enabled: boolean } | undefined;
+      if (v) { setRate(String(v.rate)); setMin(String(v.min)); setOn(v.enabled); }
+    });
+  }, []);
+  const save = async () => {
+    setBusy(true); setMsg(null);
+    const { error } = await supabase.rpc("admin_set_jeton_exchange", { p_rate: Number(rate), p_min: Number(min) || 1, p_enabled: on });
+    setBusy(false); setMsg(error ? "❌ " + errText(error) : "✅ Saqlandi");
+  };
+  const r = Number(rate) || 0;
+  return (
+    <div className="panel p-4 space-y-2">
+      <p className="font-extrabold text-sm">💱 Jetonni olmosga almashtirish</p>
+      <div className="grid grid-cols-2 sm:grid-cols-[1fr_1fr_auto_auto] gap-2 items-end">
+        <div><label className="label">1 jeton = ? olmos</label><input className="input !py-2" inputMode="decimal" value={rate} onChange={e => setRate(e.target.value.replace(",", "."))} /></div>
+        <div><label className="label">Kamida, jeton</label><input className="input !py-2" inputMode="numeric" value={min} onChange={e => setMin(e.target.value.replace(/\D/g, ""))} /></div>
+        <label className="flex items-center gap-2 text-sm h-10"><input type="checkbox" checked={on} onChange={e => setOn(e.target.checked)} /> Yoqilgan</label>
+        <button disabled={busy || !r} className="btn-accent !py-2" onClick={save}>Saqlash</button>
+      </div>
+      <p className="text-[11px] text-muted">Sovrinlar foydasi 1 jeton ≈ {JETON_RATE} olmos deb hisoblangan.
+        {r > JETON_RATE ? <b className="text-lose"> Kurs {JETON_RATE} dan yuqori — keyslar zararga ishlashi mumkin!</b>
+          : r < JETON_RATE ? " Kurs pastroq bo'lsa, o'yinchilar jetonni ko'proq akkauntga almashtiradi — bu sayt uchun foydaliroq." : ""}
+        {msg && <b className="ml-2">{msg}</b>}</p>
     </div>
   );
 }
