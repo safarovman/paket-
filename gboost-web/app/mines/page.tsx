@@ -25,13 +25,12 @@ function mult(bombs: number, k: number, rtp: number) {
 }
 const fx = (m: number) => (m >= 100 ? m.toFixed(0) : m >= 10 ? m.toFixed(1) : m.toFixed(2));
 
+/** Xavfsiz katak — saytimiz jetoni */
 function Gem({ dim }: { dim?: boolean }) {
   return (
-    <svg viewBox="0 0 48 48" className={clsx("w-[62%] h-[62%] transition-all", dim ? "opacity-35" : "drop-shadow-[0_0_14px_rgba(255,200,61,.75)] animate-pop")}>
-      <defs><linearGradient id="gm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#FFF1B8" /><stop offset=".5" stopColor="#FFC83D" /><stop offset="1" stopColor="#B87400" /></linearGradient></defs>
-      <path d="M14 6h20l10 12-20 25L4 18z" fill="url(#gm)" stroke="#FFE7A0" strokeWidth="1.2" />
-      <path d="M4 18h40M14 6l6 12 4 25M34 6l-6 12-4 25M20 18l4-12 4 12" fill="none" stroke="#7A4C00" strokeOpacity=".45" strokeWidth="1" />
-    </svg>
+    <img src="/olmos/jeton-96.webp" alt="" draggable={false}
+      className={clsx("w-[66%] h-[66%] object-contain select-none transition-all",
+        dim ? "opacity-30 grayscale-[.4]" : "drop-shadow-[0_0_14px_rgba(255,200,61,.75)] animate-pop")} />
   );
 }
 function Bomb({ dim, hot }: { dim?: boolean; hot?: boolean }) {
@@ -167,8 +166,9 @@ export default function MinesPage() {
 
   return (
     <div className="wrap py-6 space-y-6">
+      <Link href="/games" className="text-sm text-muted hover:text-white">← Barcha o&apos;yinlar</Link>
       <PageHero pose="spin" tone="red" tag="Bombalar" title={<>Bombalardan qoching — <span className="text-accent">jetonni ko&apos;paytiring</span></>}
-        text={<>Jeton tiking, bombalar sonini tanlang va kataklarni oching. Har olmos yutuqni oshiradi — bomba chiqsa tikilgan jeton yonadi.</>} />
+        text={<>Jeton tiking, bombalar sonini tanlang va kataklarni oching. Har jeton yutuqni oshiradi — bomba chiqsa tikilgan jeton yonadi.</>} />
 
       <div className="grid lg:grid-cols-[320px_1fr] gap-5 items-start">
         {/* Boshqaruv */}
@@ -246,7 +246,7 @@ export default function MinesPage() {
             <div className="lg:hidden mt-4">{actionBtn}</div>
             {!game && <p className="mt-4 text-center text-sm text-muted">Tikishni va bombalar sonini tanlab, o&apos;yinni boshlang.</p>}
             {active && game!.next_mult && (
-              <p className="mt-4 text-center text-sm text-muted">Keyingi olmos: <b className="text-accent">×{fx(game!.next_mult)}</b> · {num(Math.floor(game!.bet * game!.next_mult))} jeton</p>
+              <p className="mt-4 text-center text-sm text-muted">Keyingi jeton: <b className="text-accent">×{fx(game!.next_mult)}</b> · {num(Math.floor(game!.bet * game!.next_mult))} jeton</p>
             )}
           </div>
         </div>
@@ -256,8 +256,8 @@ export default function MinesPage() {
       <div className="grid md:grid-cols-2 gap-5">
         <div className="panel p-5 space-y-2 text-sm text-muted">
           <p className="font-black text-white uppercase">Qanday o&apos;ynaladi</p>
-          <p>1. Jeton miqdorini va bombalar sonini ({minB}–24) tanlang. Bombalar qancha ko&apos;p bo&apos;lsa, har olmos shuncha qimmat.</p>
-          <p>2. Kataklarni bittalab oching. Olmos chiqsa — koeffitsiyent oshadi, istalgan payt &quot;Olish&quot;ni bosib yutuqni olasiz.</p>
+          <p>1. Jeton miqdorini va bombalar sonini ({minB}–24) tanlang. Bombalar qancha ko&apos;p bo&apos;lsa, har jeton shuncha qimmat.</p>
+          <p>2. Kataklarni bittalab oching. Jeton chiqsa — koeffitsiyent oshadi, istalgan payt &quot;Olish&quot;ni bosib yutuqni olasiz.</p>
           <p>3. Bomba chiqsa — tikilgan jeton yonadi va barcha bombalar joyi ko&apos;rsatiladi.</p>
           <p className="text-xs">Bombalar joyi o&apos;yin boshida serverda tasodifiy tanlanadi va o&apos;yin tugaguncha hech kimga ko&apos;rinmaydi. Bir o&apos;yinda eng ko&apos;p yutuq: {num(cfg?.max_win ?? 0)} jeton.</p>
         </div>

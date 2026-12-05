@@ -33,7 +33,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "listed",      label: "📦 Saytdagi" },
   { id: "auctions",    label: "🔨 Auksion" },
   { id: "cases",       label: "Keyslar" },
-  { id: "mines",       label: "💣 Bombalar" },
+  { id: "mines",       label: "🎮 O'yinlar" },
   { id: "users",       label: "Foydalanuvchilar" },
   { id: "bans",        label: "🚫 Banlar" },
   { id: "settings",    label: "⚙️ Sozlamalar" },

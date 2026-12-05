@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import clsx from "clsx";
 import { supabase, errText } from "@/lib/supabase";
 import { num } from "@/lib/uzdrop";
+import { uploadImage } from "@/lib/upload";
 
 interface Cfg { enabled: boolean; rtp: number; min: number; max: number; max_win: number; min_bombs?: number }
 interface Stats {
@@ -53,6 +54,8 @@ export default function MinesTab() {
 
   return (
     <div className="space-y-5">
+      <HubImages />
+      <p className="font-black uppercase pt-2">💣 Bombalar o&apos;yini</p>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
           { l: "Sof foyda (jeton)", v: profit, c: profit >= 0 ? "text-win" : "text-lose" },
@@ -122,6 +125,59 @@ export default function MinesTab() {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** "O'yinlar" bo'limidagi kartalar rasmlari */
+function HubImages() {
+  const [hub, setHub] = useState<{ case_img: string | null; mines_img: string | null } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  useEffect(() => {
+    supabase.from("site_settings").select("value").eq("key", "games_hub").maybeSingle()
+      .then(({ data }) => setHub((data?.value as typeof hub) ?? { case_img: null, mines_img: null }));
+  }, []);
+
+  const save = async (next: NonNullable<typeof hub>) => {
+    const { error } = await supabase.rpc("admin_set_games_hub", { p_case_img: next.case_img ?? "", p_mines_img: next.mines_img ?? "" });
+    setMsg(error ? { ok: false, t: errText(error) } : { ok: true, t: "Rasm saqlandi" });
+    if (!error) setHub(next);
+  };
+  const upload = async (k: "case_img" | "mines_img", f?: File | null) => {
+    if (!f || !f.type.startsWith("image/") || !hub) return;
+    setBusy(k); setMsg(null);
+    try { await save({ ...hub, [k]: await uploadImage(f) }); } catch (e) { setMsg({ ok: false, t: errText(e) }); }
+    setBusy(null);
+  };
+
+  if (!hub) return null;
+  const slot = (k: "case_img" | "mines_img", title: string, def: string | null) => (
+    <div className="rounded-xl bg-bg border border-line p-3 flex items-center gap-3">
+      <div className="w-24 h-24 rounded-lg bg-panel border border-line flex items-center justify-center overflow-hidden shrink-0">
+        {hub[k] || def ? <img src={(hub[k] || def)!} alt="" className="max-w-full max-h-full object-contain" /> : <span className="text-3xl">💣</span>}
+      </div>
+      <div className="space-y-1.5 min-w-0">
+        <p className="font-black">{title}</p>
+        <p className="text-[11px] text-muted">{hub[k] ? "O'z rasmingiz" : "Standart rasm"} · shaffof PNG tavsiya qilinadi</p>
+        <div className="flex gap-2">
+          <label className="btn-ghost !py-1.5 !px-3 text-xs cursor-pointer">
+            {busy === k ? "Yuklanmoqda…" : "Rasm yuklash"}
+            <input type="file" accept="image/*" className="hidden" onChange={e => upload(k, e.target.files?.[0])} />
+          </label>
+          {hub[k] && <button className="btn-ghost !py-1.5 !px-3 text-xs text-lose" onClick={() => save({ ...hub, [k]: null })}>Olib tashlash</button>}
+        </div>
+      </div>
+    </div>
+  );
+  return (
+    <div className="panel p-5 space-y-3">
+      <p className="font-black uppercase">O&apos;yinlar bo&apos;limi — kartalar rasmi</p>
+      <div className="grid sm:grid-cols-2 gap-3">
+        {slot("case_img", "Keyslar", "/mascot/spin.webp")}
+        {slot("mines_img", "Bombalar", null)}
+      </div>
+      {msg && <p className={clsx("text-sm font-bold", msg.ok ? "text-win" : "text-lose")}>{msg.t}</p>}
     </div>
   );
 }
