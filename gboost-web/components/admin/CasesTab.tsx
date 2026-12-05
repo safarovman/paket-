@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase, errText } from "@/lib/supabase";
+import { uploadImage } from "@/lib/upload";
 import { GAMES, JETON_RATE, game, som, type Case, type CasePrize } from "@/lib/uzdrop";
 import { Empty, num, type PoolRow } from "./shared";
 
@@ -118,7 +119,7 @@ export default function CasesTab({ cases, pool, busy, onSave, onSettings, onGoal
             {GAMES.map(g => <option key={g.id} value={g.id}>{g.icon} {g.name}</option>)}
           </select></div>
         <div><label className="label">Narxi (olmos)</label><input className="input" inputMode="numeric" value={f.price} onChange={e => setF({ ...f, price: e.target.value })} /></div>
-        <div><label className="label">Rasm URL</label><input className="input" value={f.image_url} onChange={e => setF({ ...f, image_url: e.target.value })} placeholder="https://…" /></div>
+        <CaseImage value={f.image_url} onChange={v => setF(x => ({ ...x, image_url: v }))} />
         <div className="grid grid-cols-2 gap-3">
           <div><label className="label">Rang</label><input type="color" className="input !p-1 h-11" value={f.color} onChange={e => setF({ ...f, color: e.target.value })} /></div>
           <div><label className="label">Tartib</label><input className="input" inputMode="numeric" value={f.sort} onChange={e => setF({ ...f, sort: e.target.value })} /></div>
@@ -263,6 +264,45 @@ function GoalBox({ c, m, pool, busy, onGoal, onDone }: {
           Tasodifiy o&apos;yinchiga berish</button>
         {msg && <p className="text-xs">{msg}</p>}
       </div>
+    </div>
+  );
+}
+
+function CaseImage({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [up, setUp] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const send = async (file?: File | null) => {
+    if (!file || !file.type.startsWith("image/")) return;
+    setUp(true); setErr(null);
+    try { onChange(await uploadImage(file)); } catch (e) { setErr(errText(e)); }
+    setUp(false);
+  };
+  // Ctrl+V — buferdagi rasmni yuklash
+  useEffect(() => {
+    const h = (e: ClipboardEvent) => {
+      const it = Array.from(e.clipboardData?.items ?? []).find(i => i.type.startsWith("image/"));
+      if (it) { e.preventDefault(); send(it.getAsFile()); }
+    };
+    window.addEventListener("paste", h);
+    return () => window.removeEventListener("paste", h);
+  });
+  return (
+    <div>
+      <label className="label">Rasm</label>
+      <div className="flex items-center gap-3">
+        <div className="w-20 h-20 rounded-xl bg-white/5 border border-line flex items-center justify-center overflow-hidden shrink-0">
+          {value ? <img src={value} alt="" className="w-full h-full object-contain" /> : <span className="text-[10px] text-muted text-center px-1">rasm yo&apos;q</span>}
+        </div>
+        <div className="flex-1 space-y-2">
+          <label className={`btn-ghost !py-2 w-full text-center cursor-pointer block ${up ? "opacity-60 pointer-events-none" : ""}`}>
+            {up ? "Yuklanmoqda…" : value ? "Rasmni almashtirish" : "Rasm yuklash"}
+            <input type="file" accept="image/*" className="hidden" onChange={e => { send(e.target.files?.[0]); e.target.value = ""; }} />
+          </label>
+          {value && <button type="button" className="text-xs text-lose" onClick={() => onChange("")}>Rasmni olib tashlash</button>}
+        </div>
+      </div>
+      <p className="text-[11px] text-muted mt-1">Yoki Ctrl+V bilan rasmni joylang. Shaffof fonli PNG eng chiroyli chiqadi.</p>
+      {err && <p className="text-xs text-lose mt-1">{err}</p>}
     </div>
   );
 }
