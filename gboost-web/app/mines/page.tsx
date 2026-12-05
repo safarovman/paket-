@@ -1,0 +1,283 @@
+"use client";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import clsx from "clsx";
+import { supabase, errText } from "@/lib/supabase";
+import { useUser } from "@/components/UserProvider";
+import { num } from "@/lib/uzdrop";
+import PageHero from "@/components/PageHero";
+import { Jeton, JetonIcon } from "@/components/Olmos";
+import { setSoundOn, sfxBoom, sfxCash, sfxGem, soundOn, unlockAudio } from "@/lib/caseSound";
+
+interface Cfg { enabled: boolean; rtp: number; min: number; max: number; max_win: number; min_bombs?: number }
+interface Game {
+  id: string; bet: number; bombs: number; opened: number[]; status: "active" | "won" | "lost"; payout: number;
+  mult: number; next_mult: number | null; mines: number[] | null; jetons: number; boom?: number;
+}
+interface Recent { username: string | null; bet: number; bombs: number; status: string; payout: number; mult: number }
+
+/** Server bilan bir xil formula (faqat ko'rsatish uchun; hisob serverda) */
+function mult(bombs: number, k: number, rtp: number) {
+  if (k <= 0) return 0;
+  let m = rtp;
+  for (let i = 0; i < k; i++) m *= (25 - i) / (25 - bombs - i);
+  return Math.round(m * 10000) / 10000;
+}
+const fx = (m: number) => (m >= 100 ? m.toFixed(0) : m >= 10 ? m.toFixed(1) : m.toFixed(2));
+
+function Gem({ dim }: { dim?: boolean }) {
+  return (
+    <svg viewBox="0 0 48 48" className={clsx("w-[62%] h-[62%] transition-all", dim ? "opacity-35" : "drop-shadow-[0_0_14px_rgba(255,200,61,.75)] animate-pop")}>
+      <defs><linearGradient id="gm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#FFF1B8" /><stop offset=".5" stopColor="#FFC83D" /><stop offset="1" stopColor="#B87400" /></linearGradient></defs>
+      <path d="M14 6h20l10 12-20 25L4 18z" fill="url(#gm)" stroke="#FFE7A0" strokeWidth="1.2" />
+      <path d="M4 18h40M14 6l6 12 4 25M34 6l-6 12-4 25M20 18l4-12 4 12" fill="none" stroke="#7A4C00" strokeOpacity=".45" strokeWidth="1" />
+    </svg>
+  );
+}
+function Bomb({ dim, hot }: { dim?: boolean; hot?: boolean }) {
+  return (
+    <svg viewBox="0 0 48 48" className={clsx("w-[62%] h-[62%]", dim ? "opacity-45" : "drop-shadow-[0_0_16px_rgba(255,77,106,.9)]", hot && "animate-pop")}>
+      <circle cx="21" cy="28" r="14" fill="#1A1414" stroke="#FF4D6A" strokeWidth="2" />
+      <circle cx="16" cy="23" r="4" fill="#fff" fillOpacity=".18" />
+      <path d="M30 17l4-4" stroke="#C9B48A" strokeWidth="3" strokeLinecap="round" />
+      <path d="M34 13c1-3 4-5 7-4" stroke="#C9B48A" strokeWidth="2" fill="none" strokeLinecap="round" />
+      <circle cx="41" cy="8" r="3" fill="#FFC83D" />
+    </svg>
+  );
+}
+
+export default function MinesPage() {
+  const { user, profile, refresh, loading } = useUser();
+  const [cfg, setCfg] = useState<Cfg | null>(null);
+  const [game, setGame] = useState<Game | null>(null);
+  const [bet, setBet] = useState(10);
+  const [bombs, setBombs] = useState(3);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [recent, setRecent] = useState<Recent[]>([]);
+  const [sound, setSound] = useState(true);
+  const [shake, setShake] = useState(false);
+
+  const loadRecent = useCallback(() => {
+    supabase.rpc("mines_recent").then(({ data }) => setRecent((data as Recent[]) || []));
+  }, []);
+
+  useEffect(() => {
+    setSound(soundOn());
+    supabase.from("site_settings").select("value").eq("key", "mines").maybeSingle().then(({ data }) => {
+      const c = data?.value as Cfg | undefined;
+      if (c) { setCfg(c); setBombs(b => Math.max(c.min_bombs ?? 1, b)); setBet(b => Math.min(Math.max(c.min, b), c.max)); }
+    });
+    loadRecent();
+  }, [loadRecent]);
+
+  useEffect(() => {
+    if (!user) return;
+    supabase.rpc("mines_state").then(({ data }) => { if (data) { const g = data as Game; setGame(g); setBombs(g.bombs); setBet(g.bet); } });
+  }, [user]);
+
+  const active = game?.status === "active";
+  const have = active ? (game?.jetons ?? 0) : (profile?.jetons ?? 0);
+  const minB = cfg?.min_bombs ?? 1;
+  const rtp = cfg?.rtp ?? 0.9;
+  const ladder = useMemo(() => Array.from({ length: 25 - bombs }, (_, i) => mult(bombs, i + 1, rtp)), [bombs, rtp]);
+  const openedN = game?.opened.length ?? 0;
+  const curMult = active ? game!.mult : 0;
+  const cashNow = active ? Math.min(cfg?.max_win ?? Infinity, Math.floor(game!.bet * game!.mult)) : 0;
+
+  const call = async (fn: string, args: Record<string, unknown>) => {
+    setBusy(true); setErr(null);
+    const { data, error } = await supabase.rpc(fn, args);
+    setBusy(false);
+    if (error) { setErr(errText(error)); return null; }
+    return data as Game;
+  };
+
+  const start = async () => {
+    unlockAudio();
+    const g = await call("mines_start", { p_bet: bet, p_bombs: bombs });
+    if (g) { setGame(g); refresh(); }
+  };
+
+  const open = async (cell: number) => {
+    if (!active || busy || game!.opened.includes(cell)) return;
+    unlockAudio();
+    const g = await call("mines_open", { p_game: game!.id, p_cell: cell });
+    if (!g) return;
+    setGame(g);
+    if (g.status === "lost") {
+      sfxBoom(); setShake(true); setTimeout(() => setShake(false), 600);
+      refresh(); loadRecent();
+    } else {
+      sfxGem(g.opened.length - 1);
+      if (g.status === "won") { setTimeout(sfxCash, 150); refresh(); loadRecent(); }
+    }
+  };
+
+  const cashout = async () => {
+    const g = await call("mines_cashout", { p_game: game!.id });
+    if (g) { setGame(g); sfxCash(); refresh(); loadRecent(); }
+  };
+
+  const toggleSound = () => { const v = !sound; setSound(v); setSoundOn(v); };
+
+  const cell = (i: number) => {
+    const opened = game?.opened.includes(i);
+    const isMine = game?.mines?.includes(i);
+    const finished = game && game.status !== "active";
+    const boom = game?.status === "lost" && game.opened[game.opened.length - 1] === i;
+    let inner: React.ReactNode = null;
+    if (opened && !isMine) inner = <Gem />;
+    else if (boom) inner = <Bomb hot />;
+    else if (finished && isMine) inner = <Bomb dim />;
+    else if (finished) inner = <Gem dim />;
+    return (
+      <button key={i} disabled={!active || busy || opened} onClick={() => open(i)}
+        className={clsx("relative aspect-square rounded-xl border flex items-center justify-center transition-all duration-200",
+          boom ? "bg-[#3A0A12] border-lose shadow-[0_0_30px_rgba(255,77,106,.6)]"
+            : opened ? "bg-[#2A1E08] border-accent/70 shadow-[inset_0_0_20px_rgba(255,200,61,.25)]"
+            : finished ? "bg-panel/60 border-line"
+            : active ? "bg-gradient-to-b from-[#241818] to-[#140D0D] border-line hover:border-accent/60 hover:-translate-y-0.5 hover:shadow-[0_6px_20px_rgba(255,200,61,.15)] cursor-pointer"
+            : "bg-gradient-to-b from-[#1C1414] to-[#110B0B] border-line")}>
+        {inner}
+      </button>
+    );
+  };
+
+  const actionBtn = !user ? (
+            <Link href="/login" className="btn-accent w-full text-center block">{loading ? "…" : "O'ynash uchun kiring"}</Link>
+          ) : active ? (
+            <button onClick={cashout} disabled={busy || openedN === 0}
+              className="btn-accent w-full !py-3.5 text-base flex flex-col items-center leading-tight">
+              {openedN === 0 ? "Katak oching" : <>
+                <span>Olish ×{fx(curMult)}</span>
+                <span className="text-xs opacity-80 font-bold">{num(cashNow)} jeton</span>
+              </>}
+            </button>
+          ) : (
+            <button onClick={start} disabled={busy || !cfg || bet < (cfg?.min ?? 1) || bet > (cfg?.max ?? 0) || bet > have}
+              className="btn-accent w-full !py-3.5 text-base">
+              {bet > have ? "Jetonlar yetarli emas" : busy ? "…" : "O'yinni boshlash"}
+            </button>
+          );
+
+  if (cfg && !cfg.enabled) return (
+    <div className="wrap py-10"><div className="panel p-8 text-center text-muted">Bombalar o&apos;yini vaqtincha o&apos;chirilgan.</div></div>
+  );
+
+  return (
+    <div className="wrap py-6 space-y-6">
+      <PageHero pose="spin" tone="red" tag="Bombalar" title={<>Bombalardan qoching — <span className="text-accent">jetonni ko&apos;paytiring</span></>}
+        text={<>Jeton tiking, bombalar sonini tanlang va kataklarni oching. Har olmos yutuqni oshiradi — bomba chiqsa tikilgan jeton yonadi.</>} />
+
+      <div className="grid lg:grid-cols-[320px_1fr] gap-5 items-start">
+        {/* Boshqaruv */}
+        <div className="panel p-5 space-y-4 order-2 lg:order-1 min-w-0">
+          <div className="flex items-center justify-between">
+            <p className="label !mb-0">Sizda</p>
+            <span className="font-black text-[#F5D58A]"><Jeton n={have} icon="w-5 h-5" /></span>
+          </div>
+
+          <div>
+            <p className="label">Tikish (jeton)</p>
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <JetonIcon className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input className="input !pl-10 font-black" inputMode="numeric" disabled={active} value={bet || ""}
+                  onChange={e => setBet(Number(e.target.value.replace(/\D/g, "")) || 0)} />
+              </div>
+              <button type="button" disabled={active} className="btn-ghost !px-3 !py-2.5 text-xs" onClick={() => setBet(b => Math.max(cfg?.min ?? 1, Math.floor(b / 2)))}>½</button>
+              <button type="button" disabled={active} className="btn-ghost !px-3 !py-2.5 text-xs" onClick={() => setBet(b => Math.min(cfg?.max ?? 1000, have, b * 2))}>×2</button>
+            </div>
+            {cfg && <p className="text-[11px] text-muted mt-1">{num(cfg.min)} – {num(cfg.max)} jeton</p>}
+          </div>
+
+          <div>
+            <p className="label">Bombalar soni: <b className="text-white">{bombs}</b></p>
+            <div className="grid grid-cols-5 gap-1.5">
+              {[3, 5, 10, 15, 24].filter(n => n >= minB).map(n => (
+                <button key={n} type="button" disabled={active} onClick={() => setBombs(n)}
+                  className={clsx("rounded-lg py-2 text-sm font-black border transition-colors",
+                    bombs === n ? "bg-lose/20 border-lose text-white" : "bg-bg border-line text-muted hover:text-white")}>{n}</button>
+              ))}
+            </div>
+            <input type="range" min={minB} max={24} value={bombs} disabled={active} onChange={e => setBombs(Number(e.target.value))}
+              className="w-full mt-2 accent-[#FF4D6A]" />
+          </div>
+
+          <div className="hidden lg:block">{actionBtn}</div>
+          {user && bet > have && !active && (
+            <p className="text-xs text-muted">Jetonlar <Link href="/case" className="text-accent font-bold">keyslardan</Link> tushadi.</p>
+          )}
+          {err && <p className="text-sm font-bold text-lose">{err}</p>}
+
+          <button type="button" onClick={toggleSound} className="text-xs text-muted hover:text-white">{sound ? "🔊 Ovoz yoqilgan" : "🔇 Ovoz o'chiq"}</button>
+        </div>
+
+        {/* Maydon */}
+        <div className="order-1 lg:order-2 space-y-3 min-w-0">
+          {/* Koeffitsiyentlar */}
+          <div className="flex gap-1.5 overflow-x-auto pb-1">
+            {ladder.map((m, i) => (
+              <span key={i} className={clsx("shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-black border",
+                active && i + 1 === openedN ? "bg-accent text-[#1B1400] border-accent"
+                  : active && i + 1 === openedN + 1 ? "border-accent/70 text-accent bg-accent/10"
+                  : i + 1 <= openedN && active ? "border-line text-white/40" : "border-line text-muted bg-panel")}>
+                ×{fx(m)}
+              </span>
+            ))}
+          </div>
+
+          <div className={clsx("panel p-3 sm:p-5 relative", shake && "animate-shake")}>
+            <div className="grid grid-cols-5 gap-2 sm:gap-3 max-w-[520px] mx-auto">
+              {Array.from({ length: 25 }, (_, i) => cell(i))}
+            </div>
+
+            {game && game.status !== "active" && (
+              <div className="mt-4 text-center animate-fade-in">
+                {game.status === "won" ? (
+                  <p className="text-lg font-black text-win">+{num(game.payout)} jeton yutdingiz! <span className="text-accent">×{fx(game.mult)}</span></p>
+                ) : (
+                  <p className="text-lg font-black text-lose">Bomba! {num(game.bet)} jeton yondi</p>
+                )}
+                <p className="text-xs text-muted mt-1">Bombalar qayerda bo&apos;lgani ko&apos;rsatildi. Yana o&apos;ynash uchun &quot;O&apos;yinni boshlash&quot;ni bosing.</p>
+              </div>
+            )}
+            <div className="lg:hidden mt-4">{actionBtn}</div>
+            {!game && <p className="mt-4 text-center text-sm text-muted">Tikishni va bombalar sonini tanlab, o&apos;yinni boshlang.</p>}
+            {active && game!.next_mult && (
+              <p className="mt-4 text-center text-sm text-muted">Keyingi olmos: <b className="text-accent">×{fx(game!.next_mult)}</b> · {num(Math.floor(game!.bet * game!.next_mult))} jeton</p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Qoidalar va oxirgi o'yinlar */}
+      <div className="grid md:grid-cols-2 gap-5">
+        <div className="panel p-5 space-y-2 text-sm text-muted">
+          <p className="font-black text-white uppercase">Qanday o&apos;ynaladi</p>
+          <p>1. Jeton miqdorini va bombalar sonini ({minB}–24) tanlang. Bombalar qancha ko&apos;p bo&apos;lsa, har olmos shuncha qimmat.</p>
+          <p>2. Kataklarni bittalab oching. Olmos chiqsa — koeffitsiyent oshadi, istalgan payt &quot;Olish&quot;ni bosib yutuqni olasiz.</p>
+          <p>3. Bomba chiqsa — tikilgan jeton yonadi va barcha bombalar joyi ko&apos;rsatiladi.</p>
+          <p className="text-xs">Bombalar joyi o&apos;yin boshida serverda tasodifiy tanlanadi va o&apos;yin tugaguncha hech kimga ko&apos;rinmaydi. Bir o&apos;yinda eng ko&apos;p yutuq: {num(cfg?.max_win ?? 0)} jeton.</p>
+        </div>
+        <div className="panel p-5">
+          <p className="font-black uppercase mb-3">Oxirgi o&apos;yinlar</p>
+          {recent.length === 0 ? <p className="text-sm text-muted">Hali o&apos;yinlar yo&apos;q — birinchi bo&apos;ling!</p> : (
+            <div className="space-y-1.5">
+              {recent.slice(0, 10).map((r, i) => (
+                <div key={i} className="flex items-center justify-between text-sm rounded-lg bg-bg border border-line px-3 py-2">
+                  <span className="truncate max-w-[40%] font-bold">{r.username || "O'yinchi"}</span>
+                  <span className="text-xs text-muted">{r.bombs} bomba</span>
+                  {r.status === "won"
+                    ? <span className="font-black text-win">×{fx(r.mult)} · +{num(r.payout)}</span>
+                    : <span className="font-black text-lose">−{num(r.bet)}</span>}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
