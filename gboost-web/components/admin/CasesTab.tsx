@@ -73,7 +73,7 @@ export default function CasesTab({ cases, pool, busy, onSave, onSettings, onGoal
         {cases.map(c => {
           const s = stats[c.id] ?? { n: 0, total: 0, e: caseEconomy(c, []) };
           const edge = (1 - s.e.rtp) * 100;
-          const min = c.min_accounts ?? 3;
+          const min = c.min_accounts ?? 1;
           return (
             <div key={c.id} className="panel p-4" style={{ boxShadow: `inset 4px 0 0 ${c.color}` }}>
             <div className="flex flex-col sm:flex-row gap-4 sm:items-center">
@@ -138,7 +138,7 @@ export default function CasesTab({ cases, pool, busy, onSave, onSettings, onGoal
 function SettingsEditor({ c, busy, onSave }: { c: Case; busy: boolean; onSave: (a: Record<string, unknown>) => Promise<boolean> }) {
   const [rows, setRows] = useState<{ k: CasePrize["k"]; n: string; w: string }[]>(
     (c.prizes?.length ? c.prizes : DEFAULT_PRIZES).map(p => ({ k: p.k, n: String(p.n), w: String(p.w) })));
-  const [min, setMin] = useState(String(c.min_accounts ?? 3));
+  const [min, setMin] = useState(String(c.min_accounts ?? 1));
   const [share, setShare] = useState(String(Math.round((c.account_share ?? 0.15) * 100)));
   const [limit, setLimit] = useState(c.daily_limit ? String(c.daily_limit) : "");
   const prizes = rows.map(r => ({ k: r.k, n: Number(r.n), w: Number(r.w) })).filter(p => p.n > 0 && p.w > 0);
@@ -177,7 +177,7 @@ function SettingsEditor({ c, busy, onSave }: { c: Case; busy: boolean; onSave: (
       <p className="text-xs text-muted">Akkaunt faqat 🎯 Maqsad bajarilganda tushadi.
         Taxminiy qaytish: <b>{(preview.rtp * 100).toFixed(0)}%</b> • sayt foydasi ≈ <b className={preview.rtp <= 1 ? "text-win" : "text-lose"}>{((1 - preview.rtp) * 100).toFixed(0)}%</b></p>
       <button disabled={busy || prizes.length === 0} className="btn-accent w-full" onClick={() => onSave({
-        p_case: c.id, p_prizes: prizes, p_min_accounts: Number(min) || 3,
+        p_case: c.id, p_prizes: prizes, p_min_accounts: Number(min) || 1,
         p_account_share: (Number(share) || 0) / 100, p_daily_limit: Number(limit) || 0,
       })}>Sovrinlarni saqlash</button>
     </div>
