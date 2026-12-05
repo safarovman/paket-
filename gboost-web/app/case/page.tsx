@@ -15,7 +15,7 @@ import { GameIcon } from "@/components/Icon";
 
 type Item = Pick<Account, "id" | "title" | "game" | "rank" | "image_url" | "price"> & { images?: string[] | null; frame?: string | null };
 type Tile = { kind: "olmos" | "jeton"; n: number } | { kind: "account"; acc: Item };
-type Info = { accounts: number; min_accounts: number; ready: boolean; account_chance: number; scale: number };
+type Info = { accounts: number; min_accounts: number; ready: boolean; account_chance: number; scale: number; goal?: number | null; progress?: number };
 type Result = { kind: "olmos" | "jeton" | "account"; amount: number; account: Item | null };
 
 const CELL = 148;          // katak eni + oraliq (px)
@@ -126,7 +126,7 @@ function CasePage({ id }: { id: string }) {
     const w = boxRef.current?.clientWidth ?? 800;
     const jitter = (Math.random() - 0.5) * 100;
     requestAnimationFrame(() => requestAnimationFrame(() => { setAnim(true); setOffset(WIN_INDEX * CELL + 70 - w / 2 + jitter); }));
-    setTimeout(() => { setRes(r); setSpinning(false); refresh(); if (r.kind === "account") load(); }, 6600);
+    setTimeout(() => { setRes(r); setSpinning(false); refresh(); load(); }, 6600);
   };
 
   const sell = async () => {
@@ -246,13 +246,25 @@ function CasePage({ id }: { id: string }) {
           </div>
         ))}
       </div>
+      {info.goal ? (
+        <div className="panel p-4 mt-6">
+          <p className="font-extrabold">Akkaunt qachon tushadi?</p>
+          <p className="text-sm text-muted mt-1">Bu keysda akkaunt tasodifiy emas: keysga jami {som(info.goal)} tushganda
+            (≈ har {Math.ceil(info.goal / c.price)}-spin) o&apos;sha spinni qilgan bitta o&apos;yinchiga akkaunt tushadi.
+            Qolgan spinlarda yuqoridagi olmos/jeton sovrinlari tushadi.</p>
+          <div className="h-2 rounded-full bg-white/10 overflow-hidden mt-3">
+            <div className="h-full bg-accent" style={{ width: `${Math.min(100, (info.progress ?? 0) / info.goal * 100)}%` }} />
+          </div>
+          <p className="text-xs text-muted mt-1">{som(info.progress ?? 0)} / {som(info.goal)}</p>
+        </div>
+      ) : null}
       {items.length > 0 && (
         <>
-          <p className="label mt-6">Akkauntlar (jami {pct(info.ready ? info.account_chance : 0)})</p>
+          <p className="label mt-6">{info.goal ? "Keysdagi akkauntlar" : <>Akkauntlar (jami {pct(info.ready ? info.account_chance : 0)})</>}</p>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             {odds.accs.map(x => (
               <AccountCard key={x.a.id} a={x.a} compact
-                footer={<p className="text-[11px] text-muted">Ehtimol: <b className="text-white">{pct(x.chance)}</b></p>} />
+                footer={info.goal ? undefined : <p className="text-[11px] text-muted">Ehtimol: <b className="text-white">{pct(x.chance)}</b></p>} />
             ))}
           </div>
         </>

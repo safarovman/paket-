@@ -39,6 +39,8 @@ export interface Case {
   min_accounts?: number;
   account_share?: number;
   daily_limit?: number | null;
+  goal?: number | null;
+  goal_progress?: number;
 }
 /** Keys sovrini: olmos yoki jeton; n — 30 olmoslik keys uchun miqdor (keys narxiga mutanosib), w — og'irlik */
 export interface CasePrize { k: "olmos" | "jeton"; n: number; w: number }

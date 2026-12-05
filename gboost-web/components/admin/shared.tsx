@@ -3,7 +3,7 @@ import { useState } from "react";
 
 export interface UserInfo { public_id: number | null; username: string | null; email: string | null; telegram: string | null; }
 export interface ProfileRow extends UserInfo { id: string; balance: number; is_admin: boolean; }
-export interface PoolRow { case_id: string; price: number; }
+export interface PoolRow { case_id: string; price: number; id?: string; title?: string; }
 export interface AdminOpt { id: string; username: string | null; telegram: string | null; }
 /** Hisoblash ustunlari (04_account_admins.sql) */
 export interface AccExtra { public_no?: number | null; admin_id?: string | null; }

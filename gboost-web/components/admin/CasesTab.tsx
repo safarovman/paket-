@@ -1,5 +1,6 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { supabase, errText } from "@/lib/supabase";
 import { GAMES, JETON_RATE, game, som, type Case, type CasePrize } from "@/lib/uzdrop";
 import { Empty, num, type PoolRow } from "./shared";
 
@@ -17,16 +18,26 @@ export function caseEconomy(c: Case, poolPrices: number[]) {
   const W = prizes.reduce((s, p) => s + p.w, 0) || 1;
   const prizeEv = prizes.reduce((s, p) => s + p.w * Math.max(1, Math.round(p.n * scale)) * (p.k === "jeton" ? JETON_RATE : 1), 0) / W;
   const avg = poolPrices.length ? poolPrices.reduce((a, b) => a + b, 0) / poolPrices.length : 0;
-  const pAcc = avg ? Math.min(0.05, (c.account_share ?? 0.15) * c.price / avg) : 0;
+  const pAcc = !avg ? 0 : c.goal ? Math.min(1, c.price / c.goal) : Math.min(0.05, (c.account_share ?? 0.15) * c.price / avg);
   const ev = (1 - pAcc) * prizeEv + pAcc * avg;
   return { ev, rtp: c.price ? ev / c.price : 0, pAcc, avg };
 }
 
-export default function CasesTab({ cases, pool, busy, onSave, onSettings }: {
+export default function CasesTab({ cases, pool, busy, onSave, onSettings, onGoal, onRefresh }: {
   cases: Case[]; pool: PoolRow[]; busy: boolean; onSave: (args: Record<string, unknown>) => Promise<boolean>;
   onSettings: (args: Record<string, unknown>) => Promise<boolean>;
+  onGoal: (args: Record<string, unknown>) => Promise<boolean>; onRefresh: () => Promise<void>;
 }) {
   const [edit, setEdit] = useState<string | null>(null);
+  const [money, setMoney] = useState<Record<string, CaseStats>>({});
+  const loadMoney = useCallback(async () => {
+    const { data } = await supabase.rpc("admin_case_stats");
+    setMoney((data ?? {}) as Record<string, CaseStats>);
+  }, []);
+  useEffect(() => { loadMoney(); }, [loadMoney, pool]);
+  const totals = Object.values(money).reduce((t, m) => {
+    const x = profitOf(m); return { spent: t.spent + m.spent, profit: t.profit + x.profit, spins: t.spins + m.spins };
+  }, { spent: 0, profit: 0, spins: 0 });
   const [f, setF] = useState(emptyCase);
   const stats = useMemo(() => {
     const m: Record<string, { n: number; total: number; e: ReturnType<typeof caseEconomy> }> = {};
@@ -48,6 +59,14 @@ export default function CasesTab({ cases, pool, busy, onSave, onSettings }: {
   return (
     <div className="grid lg:grid-cols-[1fr_360px] gap-6">
       <div className="space-y-3">
+        {cases.length > 0 && (
+          <div className="panel p-4 grid grid-cols-3 gap-3 text-center">
+            <div><p className="text-xs text-muted">Jami spinlar</p><p className="font-black text-lg">{totals.spins}</p></div>
+            <div><p className="text-xs text-muted">Keyslar oqizdi</p><p className="font-black text-lg">{som(totals.spent)}</p></div>
+            <div><p className="text-xs text-muted">Sof foyda</p>
+              <p className={`font-black text-lg ${totals.profit >= 0 ? "text-win" : "text-lose"}`}>{som(Math.round(totals.profit))}</p></div>
+          </div>
+        )}
         {cases.length === 0 && <Empty text="Hali keys yo'q — o'ngdagi forma orqali yarating" />}
         {cases.map(c => {
           const s = stats[c.id] ?? { n: 0, total: 0, e: caseEconomy(c, []) };
@@ -67,7 +86,7 @@ export default function CasesTab({ cases, pool, busy, onSave, onSettings }: {
                 <p className="text-xs text-muted">{game(c.game).icon} {game(c.game).name} • narx <b className="text-accent">{som(c.price)}</b></p>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs mt-2">
                   <span>Akkauntlar qiymati: <b>{som(s.total)}</b></span>
-                  <span>Akkaunt tushish ehtimoli: <b>{(s.e.pAcc * 100).toFixed(2)}%</b></span>
+                  <span>{c.goal ? <>Akkaunt: <b>har {Math.ceil(c.goal / c.price)}-spinda</b></> : <>Akkaunt tushish ehtimoli: <b>{(s.e.pAcc * 100).toFixed(2)}%</b></>}</span>
                   <span>O&apos;rtacha qaytish: <b>{(s.e.rtp * 100).toFixed(0)}%</b></span>
                   <span className={edge >= 0 ? "text-win" : "text-lose"}>
                     Sayt foydasi ≈ <b>{edge.toFixed(0)}%</b>{edge < 0 && " ⚠️ zarar!"}
@@ -81,6 +100,9 @@ export default function CasesTab({ cases, pool, busy, onSave, onSettings }: {
                 color: c.color, sort: String(c.sort), active: c.active,
               })}>Tahrirlash</button>
             </div>
+            <MoneyRow m={money[c.id]} />
+            <GoalBox c={c} m={money[c.id]} pool={pool.filter(p => p.case_id === c.id)} busy={busy} onDone={onRefresh}
+              onGoal={async v => { const ok = await onGoal({ p_case: c.id, p_goal: v }); if (ok) loadMoney(); return ok; }} />
             {edit === c.id && <SettingsEditor c={c} busy={busy} onSave={async a => { const ok = await onSettings(a); if (ok) setEdit(null); return ok; }} />}
             </div>
           );
@@ -157,6 +179,90 @@ function SettingsEditor({ c, busy, onSave }: { c: Case; busy: boolean; onSave: (
         p_case: c.id, p_prizes: prizes, p_min_accounts: Number(min) || 3,
         p_account_share: (Number(share) || 0) / 100, p_daily_limit: Number(limit) || 0,
       })}>Sovrinlarni saqlash</button>
+    </div>
+  );
+}
+
+interface CaseStats {
+  spins: number; spent: number; olmos_out: number; jetons_out: number; accounts_out: number; accounts_n: number;
+  round_spins: number; round_players: number; progress: number; goal: number | null;
+}
+const profitOf = (m: CaseStats) => {
+  const out = m.olmos_out + m.jetons_out * JETON_RATE + m.accounts_out;
+  return { out, profit: m.spent - out };
+};
+
+function MoneyRow({ m }: { m?: CaseStats }) {
+  if (!m) return null;
+  const { profit } = profitOf(m);
+  return (
+    <div className="mt-3 grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+      <Stat k="Spinlar" v={String(m.spins)} />
+      <Stat k="Oqizdi (tushum)" v={som(m.spent)} />
+      <Stat k="Olmos berildi" v={som(m.olmos_out)} />
+      <Stat k="Jeton / akkaunt" v={`${m.jetons_out} jeton • ${m.accounts_n} ta (${som(m.accounts_out)})`} />
+      <Stat k="Sof foyda" v={som(Math.round(profit))} cls={profit >= 0 ? "text-win" : "text-lose"} />
+    </div>
+  );
+}
+function Stat({ k, v, cls = "" }: { k: string; v: string; cls?: string }) {
+  return <div className="rounded-lg bg-white/5 px-3 py-2"><p className="text-muted">{k}</p><p className={`font-extrabold ${cls}`}>{v}</p></div>;
+}
+
+function GoalBox({ c, m, pool, busy, onGoal, onDone }: {
+  c: Case; m?: CaseStats; pool: PoolRow[]; busy: boolean; onGoal: (v: number) => Promise<boolean>; onDone: () => Promise<void>;
+}) {
+  const [goal, setGoal] = useState(c.goal ? String(c.goal) : "");
+  const [acc, setAcc] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  const [working, setWorking] = useState(false);
+  const progress = m?.progress ?? c.goal_progress ?? 0;
+  const g = Number(goal) || 0;
+  const pct = c.goal ? Math.min(100, progress / c.goal * 100) : 0;
+
+  const give = async () => {
+    const a = pool.find(p => p.id === acc);
+    if (!a || !confirm(`"${a.title}" akkaunti shu raundda spin qilganlardan tasodifiy bittasiga beriladi. Davom etasizmi?`)) return;
+    setWorking(true);
+    const { data, error } = await supabase.rpc("admin_case_giveaway", { p_case: c.id, p_account: acc });
+    setWorking(false);
+    if (error) { setMsg("❌ " + errText(error)); return; }
+    const w = data as { username: string | null; public_id: number };
+    setMsg(`✅ G'olib: ${w.username ?? "foydalanuvchi"} (ID ${w.public_id})`);
+    setAcc("");
+    await onDone();
+  };
+
+  return (
+    <div className="mt-3 grid md:grid-cols-2 gap-3">
+      <div className="rounded-xl border border-line p-3 space-y-2">
+        <p className="font-extrabold text-sm">🎯 Maqsad</p>
+        <p className="text-xs text-muted">Keys shuncha olmos oqizganda akkaunt o&apos;sha spinni qilgan odamga tushadi (faqat bittasiga).
+          Bo&apos;sh qoldirsangiz — oddiy tasodifiy ehtimol.</p>
+        <div className="flex gap-2">
+          <input className="input !py-2" inputMode="numeric" placeholder="masalan 1000" value={goal} onChange={e => setGoal(e.target.value.replace(/\D/g, ""))} />
+          <button disabled={busy} className="btn-accent !py-2 whitespace-nowrap" onClick={() => onGoal(g)}>{g ? "Qo'yish" : "O'chirish"}</button>
+        </div>
+        {g > 0 && <p className="text-xs text-muted">≈ har {Math.ceil(g / c.price)}-spinda akkaunt tushadi</p>}
+        {c.goal ? (
+          <div>
+            <div className="h-2 rounded-full bg-white/10 overflow-hidden"><div className="h-full bg-accent" style={{ width: `${pct}%` }} /></div>
+            <p className="text-xs mt-1">{som(progress)} / {som(c.goal)} • qoldi {som(Math.max(0, c.goal - progress))}</p>
+          </div>
+        ) : <p className="text-xs">Maqsad qo&apos;yilmagan • oxirgi akkauntdan beri {som(progress)} oqdi</p>}
+      </div>
+      <div className="rounded-xl border border-line p-3 space-y-2">
+        <p className="font-extrabold text-sm">🎁 Tasodifiy o&apos;yinchiga berish</p>
+        <p className="text-xs text-muted">Shu raundda {m?.round_spins ?? 0} ta spin, {m?.round_players ?? 0} ta o&apos;yinchi.
+          Har bir spin — 1 imkoniyat. Bosilganda faqat bitta odam yutadi.</p>
+        <select className="input !py-2" value={acc} onChange={e => setAcc(e.target.value)}>
+          <option value="">Akkauntni tanlang…</option>
+          {pool.map(p => <option key={p.id} value={p.id}>{p.title} — {som(p.price)}</option>)}
+        </select>
+        <button disabled={busy || working || !acc || !(m?.round_spins)} className="btn-accent w-full !py-2" onClick={give}>
+          Tasodifiy o&apos;yinchiga berish</button>
+        {msg && <p className="text-xs">{msg}</p>}
+      </div>
     </div>
   );
 }
