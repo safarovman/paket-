@@ -8,7 +8,7 @@ import { accNo, game as gameInfo, som } from "@/lib/uzdrop";
 import { CopyBtn, Empty, Tg, dt } from "./shared";
 
 interface OrderItem {
-  id: string; code: string; price: number; created_at: string;
+  id: string; code: string; price: number; source?: string; created_at: string;
   user: { public_id: number | null; username: string | null; email: string | null; telegram: string | null };
   account: { id: string; public_no: number | null; title: string; game: string; image_url: string | null; frame: string | null; admin_id: string | null };
   admin: { username: string | null; telegram: string | null } | null;
@@ -136,7 +136,7 @@ export default function OrdersTab({ onCount }: { onCount?: (n: number) => void }
                 <span className="font-black text-lg">{accNo(it.account.public_no)}</span>
                 <span className="font-extrabold truncate">{it.account.title}</span>
                 <span className="chip bg-panel2 text-muted">{g.icon} {g.name}</span>
-                <span className="font-black text-accent ml-auto">{som(it.price)}</span>
+                <span className="font-black text-accent ml-auto">{it.source === "jeton" ? `${it.price} jeton` : som(it.price)}</span>
               </div>
 
               <div className="rounded-xl bg-bg/60 border border-line p-3">

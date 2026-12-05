@@ -262,7 +262,7 @@ export default function AdminPage() {
       {tab === "add" && <AddAccountTab cases={cases} admins={adminOpts} me={profile.id} myTelegram={profile.telegram ?? null} busy={busy} rpc={rpc} after={after} />}
       {tab === "listed" && <ListedTab accounts={listed} cases={cases} users={byId} admins={adminOpts} adminById={adminById} me={profile.id} busy={busy} rpc={rpc} />}
       {tab === "auctions" && <AuctionsTab />}
-      {tab === "cases" && <CasesTab cases={cases} pool={pool} busy={busy} onSave={args => rpc("admin_save_case", args, "Keys saqlandi")} />}
+      {tab === "cases" && <CasesTab cases={cases} pool={pool} busy={busy} onSave={args => rpc("admin_save_case", args, "Keys saqlandi")} onSettings={args => rpc("admin_case_settings", args, "Sovrinlar saqlandi")} />}
       {tab === "users" && <UsersTab users={users} me={profile.id} busy={busy} rpc={rpc} after={after} onHistory={setHistory} />}
       {tab === "bans" && <BansTab after={after} />}
       {tab === "settings" && <SettingsTab me={profile.id} />}

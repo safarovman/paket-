@@ -7,14 +7,14 @@ import { supabase } from "@/lib/supabase";
 import { useUser } from "@/components/UserProvider";
 import { som } from "@/lib/uzdrop";
 import Icon from "@/components/Icon";
-import Olmos from "@/components/Olmos";
+import Olmos, { Jeton } from "@/components/Olmos";
 
 const NAV = [
   { href: "/", label: "Akkauntlar", icon: "cart" },
   { href: "/auction", label: "Auksion", icon: "gavel" },
   { href: "/wallet", label: "Balans",     icon: "wallet" },
   { href: "/orders", label: "Arizalar",   icon: "inbox" },
-  { href: "/case",   label: "Spin",       icon: "dice", soon: true },
+  { href: "/case",   label: "Keys",       icon: "dice" },
 ];
 
 export default function Navbar() {
@@ -41,7 +41,6 @@ export default function Navbar() {
               className={clsx("inline-flex items-center px-3.5 py-2 rounded-lg text-[13px] font-extrabold uppercase tracking-wide transition-colors",
                 active(n.href) ? "text-accent bg-accent/10" : "text-muted hover:text-white")}>
               <Icon name={n.icon} className="w-4 h-4 mr-1.5" />{n.label}
-              {n.soon && <span className="ml-1.5 chip bg-accent/15 text-accent !text-[9px] !px-1.5">Tez kunda</span>}
             </Link>
           ))}
         </nav>
@@ -54,6 +53,12 @@ export default function Navbar() {
                 <span className="text-[10px] font-bold uppercase text-muted">ID</span>
                 <span className="text-sm font-black text-accent">{profile?.public_id ?? "…"}</span>
               </Link>
+              {(profile?.jetons ?? 0) > 0 && (
+                <Link href="/case" title="Jetonlaringiz — akkauntga almashtiriladi"
+                  className="hidden sm:flex items-center rounded-xl bg-panel border border-line px-3 py-2 text-sm font-extrabold text-[#F5D58A]">
+                  <Jeton n={profile?.jetons} icon="w-4 h-4" />
+                </Link>
+              )}
               <Link href="/wallet" className="flex items-center rounded-xl bg-panel border border-line overflow-hidden">
                 <span className="px-3 py-2 text-sm font-extrabold text-accent whitespace-nowrap"><Olmos n={profile?.balance} icon="w-4 h-4" /></span>
                 <span className="bg-accent text-[#1B1400] w-9 h-9 grid place-items-center font-black text-lg">+</span>
@@ -99,7 +104,6 @@ export default function Navbar() {
             active(n.href) ? "text-accent" : "text-muted")}>
           <Icon name={n.icon} className="w-[18px] h-[18px]" />
           <span className="leading-none">{n.label}</span>
-          {n.soon && <span className="absolute top-0.5 right-1/2 translate-x-4 w-1.5 h-1.5 rounded-full bg-accent" title="Tez kunda" />}
         </Link>
       ))}
     </nav>

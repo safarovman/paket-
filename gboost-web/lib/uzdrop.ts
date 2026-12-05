@@ -35,7 +35,13 @@ export interface Case {
   color: string;
   sort: number;
   active: boolean;
+  prizes?: CasePrize[];
+  min_accounts?: number;
+  account_share?: number;
+  daily_limit?: number | null;
 }
+/** Keys sovrini: olmos yoki jeton; n — 30 olmoslik keys uchun miqdor (keys narxiga mutanosib), w — og'irlik */
+export interface CasePrize { k: "olmos" | "jeton"; n: number; w: number }
 
 export interface Spin {
   id: string;
@@ -47,7 +53,7 @@ export interface Spin {
   created_at: string;
 }
 
-export interface Profile { id: string; public_id: number | null; username: string | null; email?: string | null; telegram?: string | null; balance: number; is_admin: boolean; }
+export interface Profile { id: string; public_id: number | null; username: string | null; email?: string | null; telegram?: string | null; balance: number; jetons?: number; is_admin: boolean; }
 
 export interface Delivery { id: string; code: string; account_id: string; source: "buy" | "spin"; price: number; status: "pending" | "waiting" | "delivered" | "cancelled"; admin_note: string | null; created_at: string; approved_at?: string | null; }
 
@@ -86,7 +92,10 @@ export const telegramLink = (text: string, username?: string | null) =>
 export const accNo = (n?: number | null) => (n ? `#${n}` : "");
 
 /** Akkaunt spin hozircha o'chiq — "Tez kunda". Yoqish: NEXT_PUBLIC_SPIN=1 */
-export const SPIN_ENABLED = process.env.NEXT_PUBLIC_SPIN === "1";
+export const SPIN_ENABLED = process.env.NEXT_PUBLIC_SPIN !== "0";
+/** Jeton: keysdan tushadi, faqat akkauntga almashtiriladi. 1 jeton = 5 olmoslik akkaunt qiymati */
+export const JETON_RATE = 5;
+export const jetonPrice = (olmos: number) => Math.max(1, Math.ceil(olmos / JETON_RATE));
 
 /** Akkauntga ulanadigan platformalar (privyazkalar) */
 export const BINDINGS: { id: string; name: string; icon: string }[] = [
