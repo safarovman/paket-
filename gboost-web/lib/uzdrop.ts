@@ -40,10 +40,20 @@ export interface Case {
   account_share?: number;
   daily_limit?: number | null;
   goal?: number | null;
+  risk_prizes?: Partial<Record<"mid" | "high", CasePrize[]>>;
   goal_progress?: number;
 }
 /** Keys sovrini: olmos yoki jeton; n — 30 olmoslik keys uchun miqdor (keys narxiga mutanosib), w — og'irlik */
 export interface CasePrize { k: "olmos" | "jeton"; n: number; w: number }
+/** Xavf darajalari: past — tez-tez kichik; yuqori — ko'pincha juda kichik, kamdan-kam juda katta */
+export type Risk = "low" | "mid" | "high";
+export const RISKS: { id: Risk; name: string; hint: string }[] = [
+  { id: "low", name: "Past", hint: "Ko'pincha o'rtacha sovrinlar" },
+  { id: "mid", name: "O'rtacha", hint: "Kamroq, lekin kattaroq" },
+  { id: "high", name: "Yuqori", hint: "Ko'pincha juda kichik, kamdan-kam juda katta" },
+];
+export const casePrizes = (c: Pick<Case, "prizes" | "risk_prizes">, r: Risk): CasePrize[] =>
+  r === "low" ? (c.prizes ?? []) : (c.risk_prizes?.[r] ?? []);
 
 export interface Spin {
   id: string;

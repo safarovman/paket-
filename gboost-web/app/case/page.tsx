@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { supabase, errText } from "@/lib/supabase";
 import { useUser } from "@/components/UserProvider";
-import { SPIN_ENABLED, game, num, rarity, som, type Account, type Case, type CasePrize } from "@/lib/uzdrop";
+import { RISKS, SPIN_ENABLED, casePrizes, game, num, rarity, som, type Account, type Case, type CasePrize, type Risk } from "@/lib/uzdrop";
 import AccountCard from "@/components/AccountCard";
 import CaseArt from "@/components/CaseArt";
 import CodeCard from "@/components/CodeCard";
@@ -72,6 +72,7 @@ function CasePage({ id }: { id: string }) {
   const [items, setItems] = useState<Item[]>([]);
   const [info, setInfo] = useState<Info | null>(null);
   const [strip, setStrip] = useState<Tile[]>([]);
+  const [risk, setRisk] = useState<Risk>("low");
   const [offset, setOffset] = useState(0);
   const [anim, setAnim] = useState(false);
   const [spinning, setSpinning] = useState(false);
@@ -99,14 +100,14 @@ function CasePage({ id }: { id: string }) {
   const odds = useMemo(() => {
     if (!c || !info) return { prizes: [] as { p: CasePrize; n: number; chance: number }[], accs: [] as { a: Item; chance: number }[] };
     const pacc = info.ready ? info.account_chance : 0;
-    const prizes = c.prizes ?? [];
+    const prizes = casePrizes(c, risk).length ? casePrizes(c, risk) : (c.prizes ?? []);
     const sumW = prizes.reduce((s, p) => s + p.w, 0) || 1;
     const invSum = items.reduce((s, a) => s + 1 / a.price, 0) || 1;
     return {
       prizes: prizes.map(p => ({ p, n: scaled(p, info.scale), chance: (1 - pacc) * p.w / sumW })),
       accs: items.map(a => ({ a, chance: pacc * (1 / a.price) / invSum })),
     };
-  }, [c, info, items]);
+  }, [c, info, items, risk]);
 
   // Lenta uchun tasodifiy katak — haqiqiy ehtimollar bo'yicha
   const randomTile = useCallback((): Tile => {
@@ -123,7 +124,7 @@ function CasePage({ id }: { id: string }) {
     if (!c) return;
     unlockAudio(); sfxOpen();
     setMsg(""); setRes(null); setSkip(false); setSpinning(true);
-    const { data, error } = await supabase.rpc("open_case", { p_case: c.id });
+    const { data, error } = await supabase.rpc("open_case", { p_case: c.id, p_risk: risk });
     if (error) { setMsg(errText(error)); setSpinning(false); load(); return; }
     const r = data as Result;
     const win: Tile = r.kind === "account" && r.account ? { kind: "account", acc: r.account } : { kind: r.kind as "olmos" | "jeton", n: r.amount };
@@ -182,6 +183,26 @@ function CasePage({ id }: { id: string }) {
           {user && <> · sizda <Jeton n={profile?.jetons ?? 0} className="font-bold text-[#F5D58A]" /></>}
         </p>
       </div>
+
+      {/* Xavf darajasi */}
+      {RISKS.filter(r => casePrizes(c, r.id).length).length > 1 && (
+        <div className="mt-6 max-w-xl mx-auto">
+          <p className="label text-center">Xavf darajasi</p>
+          <div className="grid grid-cols-3 gap-2">
+            {RISKS.filter(r => casePrizes(c, r.id).length).map(r => {
+              const top = casePrizes(c, r.id).reduce((a, p) => scaled(p, info.scale) * (p.k === "jeton" ? 5 : 1) > scaled(a, info.scale) * (a.k === "jeton" ? 5 : 1) ? p : a);
+              return (
+                <button key={r.id} disabled={spinning} onClick={() => setRisk(r.id)}
+                  className={`rounded-xl border px-2 py-2.5 transition-colors ${risk === r.id ? "border-accent bg-accent/10 text-white" : "border-line text-muted hover:text-white"}`}>
+                  <p className="font-black uppercase text-sm">{r.name}</p>
+                  <p className="text-[10px] leading-tight mt-0.5">{r.hint}</p>
+                  <p className="text-[10px] mt-1 text-accent font-bold">eng katta: {num(scaled(top, info.scale))} {top.k}</p>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Ruletka */}
       <div ref={boxRef} className="relative mt-6 h-[210px] rounded-2xl border border-line bg-[#050303] overflow-hidden">
@@ -258,7 +279,7 @@ function CasePage({ id }: { id: string }) {
       )}
 
       {/* Ochiq ehtimollar */}
-      <h2 className="h-title mt-12 mb-4">Keys ichida — ehtimollar</h2>
+      <h2 className="h-title mt-12 mb-4">Keys ichida — ehtimollar{RISKS.filter(r => casePrizes(c, r.id).length).length > 1 && <span className="text-muted text-base normal-case"> · {RISKS.find(r => r.id === risk)!.name} daraja</span>}</h2>
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
         {odds.prizes.map((x, i) => (
           <div key={i} className="panel p-3 text-center">
