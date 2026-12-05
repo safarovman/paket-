@@ -2,35 +2,48 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase, errText } from "@/lib/supabase";
 import { uploadImage } from "@/lib/upload";
-import { GAMES, JETON_RATE, game, som, type Case, type CasePrize } from "@/lib/uzdrop";
-import { Empty, num, type PoolRow } from "./shared";
+import { GAMES, JETON_RATE, RISKS, casePrizes, game, som, type Case, type CasePrize, type Risk } from "@/lib/uzdrop";
+import { Empty, num, type AdminOpt, type PoolRow, type Rpc } from "./shared";
+import AddAccountTab from "./AddAccountTab";
+
+/** Akkaunt qo'shish formasi uchun kerakli narsalar (admin sahifasidan) */
+export interface AddProps { admins: AdminOpt[]; me: string; myTelegram: string | null; rpc: Rpc; after: (ok: boolean, text: string) => Promise<void> }
 
 const emptyCase = { id: "", name: "", game: GAMES[0].id, price: "", image_url: "", color: "#7C5CFF", sort: "0", active: true };
 
 const DEFAULT_PRIZES: CasePrize[] = [
-  { k: "olmos", n: 1, w: 25 }, { k: "olmos", n: 3, w: 12 }, { k: "jeton", n: 1, w: 18 }, { k: "jeton", n: 2, w: 16 },
-  { k: "jeton", n: 4, w: 14 }, { k: "jeton", n: 7, w: 9 }, { k: "jeton", n: 12, w: 4.5 }, { k: "jeton", n: 30, w: 1.5 },
+  { k: "olmos", n: 3, w: 15 }, { k: "jeton", n: 2, w: 30 }, { k: "jeton", n: 3, w: 30 }, { k: "jeton", n: 4, w: 20 }, { k: "jeton", n: 6, w: 5 },
 ];
 
-/** Keysning taxminiy iqtisodi: o'yinchiga qaytish (olmosda, 1 jeton ≈ JETON_RATE olmos) */
-export function caseEconomy(c: Case, poolPrices: number[]) {
-  const prizes = c.prizes?.length ? c.prizes : DEFAULT_PRIZES;
-  const scale = c.price / 30;
+/** Sovrin jadvalining o'rtacha qaytishi (olmosda, 1 jeton ≈ JETON_RATE olmos) */
+export function prizeEv(prizes: CasePrize[], price: number) {
+  const scale = price / 30;
   const W = prizes.reduce((s, p) => s + p.w, 0) || 1;
-  const prizeEv = prizes.reduce((s, p) => s + p.w * Math.max(1, Math.round(p.n * scale)) * (p.k === "jeton" ? JETON_RATE : 1), 0) / W;
+  return prizes.reduce((s, p) => s + p.w * Math.max(1, Math.round(p.n * scale)) * (p.k === "jeton" ? JETON_RATE : 1), 0) / W;
+}
+
+/** Keysning taxminiy iqtisodi (har daraja uchun) */
+export function caseEconomy(c: Case, poolPrices: number[]) {
   const avg = poolPrices.length ? poolPrices.reduce((a, b) => a + b, 0) / poolPrices.length : 0;
   // Akkaunt faqat maqsad bajarilganda tushadi
   const pAcc = !avg || !c.goal ? 0 : Math.min(1, c.price / c.goal);
-  const ev = (1 - pAcc) * prizeEv + pAcc * avg;
-  return { ev, rtp: c.price ? ev / c.price : 0, pAcc, avg };
+  const levels = RISKS.map(r => {
+    const pr = r.id === "low" ? (c.prizes?.length ? c.prizes : DEFAULT_PRIZES) : casePrizes(c, r.id);
+    if (!pr.length) return null;
+    const ev = (1 - pAcc) * prizeEv(pr, c.price) + pAcc * avg;
+    return { id: r.id, name: r.name, rtp: c.price ? ev / c.price : 0 };
+  }).filter(Boolean) as { id: Risk; name: string; rtp: number }[];
+  const rtp = levels.reduce((s, l) => s + l.rtp, 0) / (levels.length || 1);
+  return { rtp, levels, pAcc, avg };
 }
 
-export default function CasesTab({ cases, pool, busy, onSave, onSettings, onGoal, onRefresh }: {
-  cases: Case[]; pool: PoolRow[]; busy: boolean; onSave: (args: Record<string, unknown>) => Promise<boolean>;
+export default function CasesTab({ cases, pool, busy, onSave, onSettings, onGoal, onRefresh, add }: {
+  cases: Case[]; pool: PoolRow[]; busy: boolean; onSave: (args: Record<string, unknown>) => Promise<boolean>; add: AddProps;
   onSettings: (args: Record<string, unknown>) => Promise<boolean>;
   onGoal: (args: Record<string, unknown>) => Promise<boolean>; onRefresh: () => Promise<void>;
 }) {
   const [edit, setEdit] = useState<string | null>(null);
+  const [adding, setAdding] = useState<Case | null>(null);
   const [money, setMoney] = useState<Record<string, CaseStats>>({});
   const loadMoney = useCallback(async () => {
     const { data } = await supabase.rpc("admin_case_stats");
@@ -89,19 +102,21 @@ export default function CasesTab({ cases, pool, busy, onSave, onSettings, onGoal
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs mt-2">
                   <span>Akkauntlar qiymati: <b>{som(s.total)}</b></span>
                   <span>{c.goal ? <>Akkaunt: <b>har {Math.ceil(c.goal / c.price)}-spinda</b></> : <span className="text-lose">Maqsad yo&apos;q — akkaunt tushmaydi</span>}</span>
-                  <span>O&apos;rtacha qaytish: <b>{(s.e.rtp * 100).toFixed(0)}%</b></span>
+                  <span>Qaytish: {s.e.levels.map(l => <b key={l.id} className="mr-1.5">{l.name} {(l.rtp * 100).toFixed(0)}%</b>)}</span>
                   <span className={edge >= 0 ? "text-win" : "text-lose"}>
                     Sayt foydasi ≈ <b>{edge.toFixed(0)}%</b>{edge < 0 && " ⚠️ zarar!"}
                   </span>
                   {c.daily_limit ? <span>Kunlik limit: <b>{c.daily_limit}</b></span> : null}
                 </div>
               </div>
-              <button className="btn-ghost !py-2" onClick={() => setEdit(edit === c.id ? null : c.id)}>Sovrinlar</button>
+              <button className="btn-accent !py-2" onClick={() => setAdding(c)}>+ Akkaunt qo&apos;shish</button>
+              <button className="btn-ghost !py-2" onClick={() => setEdit(edit === c.id ? null : c.id)}>{edit === c.id ? "Yopish" : "Sovrinlar va foizlar"}</button>
               <button className="btn-ghost !py-2" onClick={() => setF({
                 id: c.id, name: c.name, game: c.game, price: String(c.price), image_url: c.image_url ?? "",
                 color: c.color, sort: String(c.sort), active: c.active,
               })}>Tahrirlash</button>
             </div>
+            <CaseAccounts items={pool.filter(p => p.case_id === c.id)} onAdd={() => setAdding(c)} />
             <MoneyRow m={money[c.id]} />
             <GoalBox c={c} m={money[c.id]} pool={pool.filter(p => p.case_id === c.id)} busy={busy} onDone={onRefresh}
               onGoal={async v => { const ok = await onGoal({ p_case: c.id, p_goal: v }); if (ok) loadMoney(); return ok; }} />
@@ -110,6 +125,19 @@ export default function CasesTab({ cases, pool, busy, onSave, onSettings, onGoal
           );
         })}
       </div>
+
+      {adding && (
+        <div className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm overflow-y-auto p-3 sm:p-6" onClick={() => setAdding(null)}>
+          <div className="max-w-3xl mx-auto" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between mb-3">
+              <p className="font-black uppercase">🎰 {adding.name} — akkaunt qo&apos;shish</p>
+              <button className="btn-ghost !py-2" onClick={() => setAdding(null)}>Yopish ✕</button>
+            </div>
+            <p className="text-xs text-muted mb-3">Akkaunt to&apos;g&apos;ridan-to&apos;g&apos;ri shu keysga (saytning o&apos;z akkaunti sifatida) qo&apos;shiladi. Bir nechtasini ketma-ket qo&apos;shishingiz mumkin.</p>
+            <AddAccountTab key={adding.id} cases={cases} fixedCase={adding.id} busy={busy} {...add} />
+          </div>
+        </div>
+      )}
 
       <div className="panel p-5 space-y-3 h-fit lg:sticky lg:top-24">
         <p className="font-extrabold uppercase text-sm">{f.id ? "Keysni tahrirlash" : "Yangi keys"}</p>
@@ -129,57 +157,109 @@ export default function CasesTab({ cases, pool, busy, onSave, onSettings, onGoal
           <button disabled={busy || !f.name || !num(f.price)} className="btn-accent flex-1" onClick={save}>Saqlash</button>
           {f.id && <button className="btn-ghost" onClick={() => setF(emptyCase)}>Bekor</button>}
         </div>
+        {!f.id && <p className="text-[11px] text-muted">Saqlagandan keyin keys chap tomonda chiqadi: u yerdan akkaunt qo&apos;shasiz, sovrinlar/foizlarni va maqsadni sozlaysiz.</p>}
       </div>
     </div>
   );
 }
 
 
+type Row = { k: CasePrize["k"]; amt: string; pct: string };
+const toRows = (pr: CasePrize[], price: number): Row[] => {
+  const W = pr.reduce((t, p) => t + p.w, 0) || 1;
+  return pr.map(p => ({ k: p.k, amt: String(Math.max(1, Math.round(p.n * price / 30))), pct: String(+(p.w / W * 100).toFixed(2)) }));
+};
+const fromRows = (rows: Row[], price: number): CasePrize[] =>
+  rows.map(r => ({ k: r.k, n: +(Number(r.amt) * 30 / price).toFixed(4), w: Number(r.pct) }))
+      .filter(p => p.n > 0 && p.w > 0);
+
 function SettingsEditor({ c, busy, onSave }: { c: Case; busy: boolean; onSave: (a: Record<string, unknown>) => Promise<boolean> }) {
-  const [rows, setRows] = useState<{ k: CasePrize["k"]; n: string; w: string }[]>(
-    (c.prizes?.length ? c.prizes : DEFAULT_PRIZES).map(p => ({ k: p.k, n: String(p.n), w: String(p.w) })));
+  const [lvl, setLvl] = useState<Risk>("low");
+  const [rows, setRows] = useState<Record<Risk, Row[]>>(() => ({
+    low: toRows(c.prizes?.length ? c.prizes : DEFAULT_PRIZES, c.price),
+    mid: toRows(casePrizes(c, "mid"), c.price),
+    high: toRows(casePrizes(c, "high"), c.price),
+  }));
   const [min, setMin] = useState(String(c.min_accounts ?? 1));
-  const [share, setShare] = useState(String(Math.round((c.account_share ?? 0.15) * 100)));
   const [limit, setLimit] = useState(c.daily_limit ? String(c.daily_limit) : "");
-  const prizes = rows.map(r => ({ k: r.k, n: Number(r.n), w: Number(r.w) })).filter(p => p.n > 0 && p.w > 0);
-  const W = prizes.reduce((s, p) => s + p.w, 0) || 1;
-  const scale = c.price / 30;
-  const preview = caseEconomy({ ...c, prizes, account_share: Number(share) / 100 }, []);
-  const set = (i: number, k: "k" | "n" | "w", v: string) => setRows(rows.map((r, j) => j === i ? { ...r, [k]: v } : r));
+  const cur = rows[lvl];
+  const sum = cur.reduce((t, r) => t + (Number(r.pct) || 0), 0);
+  const set = (i: number, k: keyof Row, v: string) => setRows({ ...rows, [lvl]: cur.map((r, j) => j === i ? { ...r, [k]: v } : r) });
+  const rtpOf = (l: Risk) => { const pr = fromRows(rows[l], c.price); return pr.length ? prizeEv(pr, c.price) / c.price : null; };
+  const sums = (l: Risk) => rows[l].reduce((t, r) => t + (Number(r.pct) || 0), 0);
+  const bad = (["low", "mid", "high"] as Risk[]).filter(l => rows[l].length && Math.abs(sums(l) - 100) > 0.05);
 
   return (
     <div className="mt-4 pt-4 border-t border-line space-y-3">
-      <p className="text-xs text-muted">Miqdor 30 olmoslik keys uchun yoziladi, keys narxiga qarab avtomatik ko&apos;paytiriladi (bu keysda ×{scale.toFixed(2)}).
-        Olmos sovrini kamida 1 — butun son.</p>
-      <div className="space-y-2">
-        {rows.map((r, i) => {
-          const amt = Math.max(1, Math.round(Number(r.n) * scale));
+      <p className="text-xs text-muted">Har bir xavf darajasining o&apos;z sovrinlari bor. Foydalanuvchi keys sahifasida darajani tanlaydi.
+        Miqdor — aynan shu keysda tushadigan son (olmos butun, kamida 1). Foizlar yig&apos;indisi 100% bo&apos;lishi kerak.</p>
+      <div className="flex gap-2">
+        {RISKS.map(r => {
+          const rt = rtpOf(r.id);
           return (
-            <div key={i} className="grid grid-cols-[110px_1fr_1fr_auto] gap-2 items-center text-sm">
+            <button key={r.id} onClick={() => setLvl(r.id)}
+              className={`flex-1 rounded-xl border px-3 py-2 text-left ${lvl === r.id ? "border-accent bg-accent/10" : "border-line"}`}>
+              <p className="font-extrabold text-sm">{r.name}</p>
+              <p className="text-[11px] text-muted">{rt === null ? "o'chiq" : `qaytish ${(rt * 100).toFixed(0)}% • foyda ${((1 - rt) * 100).toFixed(0)}%`}</p>
+            </button>
+          );
+        })}
+      </div>
+      {lvl !== "low" && cur.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-line p-4 text-center text-sm">
+          <p className="text-muted mb-2">Bu daraja o&apos;chiq — saytda ko&apos;rinmaydi.</p>
+          <button className="btn-ghost !py-2" onClick={() => setRows({ ...rows, [lvl]: toRows(rows.low.length ? fromRows(rows.low, c.price) : DEFAULT_PRIZES, c.price) })}>
+            Yoqish (Past darajadan nusxa)</button>
+        </div>
+      ) : (
+        <div className="space-y-2">
+          <div className="grid grid-cols-[100px_1fr_1fr_auto] gap-2 text-[11px] text-muted px-1"><span>Tur</span><span>Miqdor</span><span>Tushish foizi, %</span><span /></div>
+          {cur.map((r, i) => (
+            <div key={i} className="grid grid-cols-[100px_1fr_1fr_auto] gap-2 items-center text-sm">
               <select className="input !py-2" value={r.k} onChange={e => set(i, "k", e.target.value)}>
                 <option value="olmos">Olmos</option><option value="jeton">Jeton</option>
               </select>
-              <input className="input !py-2" inputMode="decimal" value={r.n} onChange={e => set(i, "n", e.target.value)} placeholder="Miqdor" />
-              <div className="flex items-center gap-2">
-                <input className="input !py-2" inputMode="decimal" value={r.w} onChange={e => set(i, "w", e.target.value)} placeholder="Og'irlik" />
-                <span className="text-xs text-muted whitespace-nowrap w-28">{amt} {r.k} • {((Number(r.w) || 0) / W * 100).toFixed(1)}%</span>
-              </div>
-              <button className="btn-ghost !py-2 !px-3" onClick={() => setRows(rows.filter((_, j) => j !== i))}>×</button>
+              <input className="input !py-2" inputMode="numeric" value={r.amt} onChange={e => set(i, "amt", e.target.value.replace(/\D/g, ""))} placeholder="Miqdor" />
+              <input className="input !py-2" inputMode="decimal" value={r.pct} onChange={e => set(i, "pct", e.target.value.replace(",", "."))} placeholder="%" />
+              <button className="btn-ghost !py-2 !px-3" onClick={() => setRows({ ...rows, [lvl]: cur.filter((_, j) => j !== i) })}>×</button>
             </div>
-          );
-        })}
-        <button className="btn-ghost !py-1.5 text-xs" onClick={() => setRows([...rows, { k: "jeton", n: "1", w: "5" }])}>+ Sovrin qo&apos;shish</button>
-      </div>
+          ))}
+          <div className="flex flex-wrap items-center gap-2">
+            <button className="btn-ghost !py-1.5 text-xs" onClick={() => setRows({ ...rows, [lvl]: [...cur, { k: "jeton", amt: "1", pct: "0" }] })}>+ Sovrin qo&apos;shish</button>
+            {lvl !== "low" && <button className="btn-ghost !py-1.5 text-xs text-lose" onClick={() => setRows({ ...rows, [lvl]: [] })}>Darajani o&apos;chirish</button>}
+            <span className={`ml-auto text-xs font-bold ${Math.abs(sum - 100) > 0.05 ? "text-lose" : "text-win"}`}>Jami: {+sum.toFixed(2)}%</span>
+          </div>
+        </div>
+      )}
       <div className="grid sm:grid-cols-2 gap-3">
         <div><label className="label">Kamida akkaunt (qulf)</label><input className="input" inputMode="numeric" value={min} onChange={e => setMin(e.target.value)} /></div>
         <div><label className="label">Kunlik limit (bo&apos;sh = yo&apos;q)</label><input className="input" inputMode="numeric" value={limit} onChange={e => setLimit(e.target.value)} /></div>
       </div>
-      <p className="text-xs text-muted">Akkaunt faqat 🎯 Maqsad bajarilganda tushadi.
-        Taxminiy qaytish: <b>{(preview.rtp * 100).toFixed(0)}%</b> • sayt foydasi ≈ <b className={preview.rtp <= 1 ? "text-win" : "text-lose"}>{((1 - preview.rtp) * 100).toFixed(0)}%</b></p>
-      <button disabled={busy || prizes.length === 0} className="btn-accent w-full" onClick={() => onSave({
-        p_case: c.id, p_prizes: prizes, p_min_accounts: Number(min) || 1,
-        p_account_share: (Number(share) || 0) / 100, p_daily_limit: Number(limit) || 0,
+      <p className="text-xs text-muted">Akkaunt faqat 🎯 Maqsad bajarilganda tushadi (barcha darajalarda bir xil). Qaytish hisobida 1 jeton ≈ {JETON_RATE} olmos.</p>
+      {bad.length > 0 && <p className="text-xs text-lose font-bold">Foizlar yig&apos;indisi 100% emas: {bad.map(l => RISKS.find(r => r.id === l)!.name).join(", ")}</p>}
+      <button disabled={busy || !rows.low.length || bad.length > 0} className="btn-accent w-full" onClick={() => onSave({
+        p_case: c.id, p_prizes: fromRows(rows.low, c.price), p_min_accounts: Number(min) || 1,
+        p_account_share: c.account_share ?? 0.15, p_daily_limit: Number(limit) || 0,
+        p_risk_prizes: { mid: fromRows(rows.mid, c.price), high: fromRows(rows.high, c.price) },
       })}>Sovrinlarni saqlash</button>
+    </div>
+  );
+}
+
+function CaseAccounts({ items, onAdd }: { items: PoolRow[]; onAdd: () => void }) {
+  return (
+    <div className="mt-3">
+      <p className="text-xs text-muted mb-1.5">Keys ichidagi akkauntlar ({items.length})</p>
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        {items.map(a => (
+          <div key={a.id} className="shrink-0 w-28 rounded-lg bg-white/5 border border-line overflow-hidden">
+            <div className="h-16 bg-black/40">{a.image_url ? <img src={a.image_url} alt="" className="w-full h-full object-cover" /> : null}</div>
+            <p className="text-[11px] font-bold px-1.5 pt-1 truncate">{a.title}</p>
+            <p className="text-[11px] text-accent px-1.5 pb-1">{som(a.price)}</p>
+          </div>
+        ))}
+        <button onClick={onAdd} className="shrink-0 w-28 h-[98px] rounded-lg border border-dashed border-line text-xs text-muted hover:text-white hover:border-accent">+ Akkaunt</button>
+      </div>
     </div>
   );
 }

@@ -17,15 +17,15 @@ const MODES: { id: Mode; t: string; d: string }[] = [
 const empty = { game: GAMES[0].id, title: "", description: "", rank: "", level: "", price: "", payout: "", case_id: "", login: "", password: "", extra: "", sellerId: "" };
 type Seller = UserInfo & { id: string };
 
-export default function AddAccountTab({ cases, admins, me, myTelegram, busy, after }: {
-  cases: Case[]; admins: AdminOpt[]; me: string; myTelegram: string | null; busy: boolean; rpc: Rpc;
+export default function AddAccountTab({ cases, admins, me, myTelegram, busy, after, fixedCase }: {
+  cases: Case[]; admins: AdminOpt[]; me: string; myTelegram: string | null; busy: boolean; rpc: Rpc; fixedCase?: string;
   after: (ok: boolean, text: string) => Promise<void>;
 }) {
-  const [mode, setMode] = useState<Mode>("market");
+  const [mode, setMode] = useState<Mode>(fixedCase ? "site" : "market");
   const [adminId, setAdminId] = useState(me);
   const [saving, setSaving] = useState(false);
   const [created, setCreated] = useState<{ no: number | null; title: string; admin: AdminOpt | undefined } | null>(null);
-  const [f, setF] = useState(empty);
+  const [f, setF] = useState({ ...empty, case_id: fixedCase ?? "", game: cases.find(c => c.id === fixedCase)?.game ?? empty.game });
   const [images, setImages] = useState<string[]>([]);
   const [frame, setFrame] = useState("none");
   const [bindings, setBindings] = useState<Record<string, number>>({});
@@ -88,7 +88,7 @@ export default function AddAccountTab({ cases, admins, me, myTelegram, busy, aft
     const { data: row } = await supabase.from("accounts").select("public_no").eq("id", id).maybeSingle();
     setCreated({ no: (row as { public_no: number | null } | null)?.public_no ?? null, title: f.title.trim(), admin: admins.find(a => a.id === adminId) });
     setSaving(false);
-    setF({ ...empty, game: f.game }); setImages([]); setSeller(null); setFrame("none"); setBindings({}); setOrigin("");
+    setF({ ...empty, game: f.game, case_id: fixedCase ?? "" }); setImages([]); setSeller(null); setFrame("none"); setBindings({}); setOrigin("");
     await after(!assignErr, (mode === "quick" ? "Akkaunt joylandi, sotuvchiga pul tushdi" : "Akkaunt saytga joylandi") + assignErr);
   };
 
@@ -106,7 +106,7 @@ export default function AddAccountTab({ cases, admins, me, myTelegram, busy, aft
           <p className="text-xs mt-1">Mas&apos;ul admin: <b>{created.admin?.username || "—"}</b> • <Tg u={created.admin?.telegram} /></p>
         </div>
       )}
-      <div className="grid gap-2">
+      {!fixedCase && <div className="grid gap-2">
         {MODES.map(m => (
           <label key={m.id} className={clsx("flex gap-3 items-start rounded-xl border p-3 cursor-pointer transition-colors",
             mode === m.id ? "border-accent bg-accent/5" : "border-line hover:border-violet")}>
@@ -115,7 +115,7 @@ export default function AddAccountTab({ cases, admins, me, myTelegram, busy, aft
             <span><b className="text-sm">{m.t}</b><span className="block text-xs text-muted">{m.d}</span></span>
           </label>
         ))}
-      </div>
+      </div>}
 
       {needSeller && (
         <div className="rounded-xl bg-bg border border-line p-3 space-y-2">
@@ -148,11 +148,11 @@ export default function AddAccountTab({ cases, admins, me, myTelegram, busy, aft
       <div className="grid sm:grid-cols-2 gap-3">
         <div><label className="label">O&apos;yin</label>
           <select className="input" value={f.game} onChange={set("game")}>{GAMES.map(g => <option key={g.id} value={g.id}>{g.icon} {g.name}</option>)}</select></div>
-        <div><label className="label">Joylashuv</label>
+        {!fixedCase && <div><label className="label">Joylashuv</label>
           <select className="input" value={f.case_id} onChange={set("case_id")} disabled={mode === "market"}>
             <option value="">🛒 Bozorga (sotuvga)</option>
             {mode !== "market" && cases.map(c => <option key={c.id} value={c.id}>🎰 {c.name} ({som(c.price)})</option>)}
-          </select></div>
+          </select></div>}
       </div>
       <div><label className="label">Sarlavha *</label><input className="input" value={f.title} onChange={set("title")} placeholder="Masalan: 45 lvl, 12 ta skin" /></div>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
