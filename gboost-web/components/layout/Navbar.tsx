@@ -15,6 +15,7 @@ const NAV = [
   { href: "/wallet", label: "Balans",     icon: "wallet" },
   { href: "/orders", label: "Arizalar",   icon: "inbox" },
   { href: "/case",   label: "Keys",       icon: "dice" },
+  { href: "/mines",  label: "Bombalar",   icon: "bomb" },
 ];
 
 export default function Navbar() {

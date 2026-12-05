@@ -5,6 +5,7 @@ import { GAMES } from "@/lib/uzdrop";
  * Rang `currentColor` dan olinadi, o'lcham className bilan beriladi.
  */
 const P: Record<string, React.ReactNode> = {
+  bomb: <><circle cx="10.5" cy="14" r="6.5" /><path d="m15 9.5 2-2" /><path d="M17.5 7c.5-1.8 2-2.6 3.5-2.5" /><path d="M8 12a3 3 0 0 1 2.5-2" /></>,
   cart: <><circle cx="9" cy="20" r="1.4" /><circle cx="18" cy="20" r="1.4" /><path d="M2.5 3.5h2.6l2.4 11.2a1.6 1.6 0 0 0 1.6 1.3h8.6a1.6 1.6 0 0 0 1.6-1.2l1.7-7.3H6" /></>,
   gavel: <><path d="m14 4 6 6" /><path d="m11.5 6.5 6 6" /><path d="m10 8 6 6-2.5 2.5-6-6z" /><path d="M9.5 14.5 3 21" /><path d="M14 20h7" /></>,
   coins: <><ellipse cx="9" cy="7" rx="6" ry="3" /><path d="M3 7v5c0 1.7 2.7 3 6 3s6-1.3 6-3V7" /><path d="M9 15v2c0 1.7 2.7 3 6 3s6-1.3 6-3v-5c0-1.6-2.4-2.9-5.5-3" /></>,

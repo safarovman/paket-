@@ -157,3 +157,23 @@ export function sfxFanfare(at: number) {
   // yaltirash
   for (let i = 0; i < 14; i++) tone(3000 + Math.random() * 3000, 0.3, { at: at + 0.8 + i * 0.12, type: "sine", vol: 0.025 });
 }
+
+// ---------- Bombalar o'yini ----------
+/** Xavfsiz katak (olmos) — har keyingisi biroz balandroq */
+export function sfxGem(step = 0) {
+  const f = 660 * Math.pow(2, Math.min(step, 14) / 12);
+  tone(f, 0.18, { type: "triangle", vol: 0.16 });
+  tone(f * 1.5, 0.22, { type: "sine", vol: 0.07, at: 0.04 });
+  noise(0.05, { freq: 6000, vol: 0.05, q: 3 });
+}
+/** Bomba portlashi */
+export function sfxBoom() {
+  tone(110, 1.1, { type: "sine", vol: 0.8, to: 30, attack: 0.003 });
+  noise(0.9, { type: "lowpass", freq: 2200, to: 90, vol: 0.75, q: 0.4 });
+  noise(0.25, { type: "highpass", freq: 3500, vol: 0.3, q: 0.6 });
+}
+/** Yutuqni olish */
+export function sfxCash() {
+  [988, 1319, 1568, 1976].forEach((f, i) => tone(f, 0.3, { type: "triangle", vol: 0.14, at: i * 0.06 }));
+  noise(0.4, { at: 0.05, type: "highpass", freq: 7000, vol: 0.08 });
+}

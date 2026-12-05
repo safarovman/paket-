@@ -10,6 +10,7 @@ import AddAccountTab from "@/components/admin/AddAccountTab";
 import ListedTab from "@/components/admin/ListedTab";
 import AuctionsTab from "@/components/admin/AuctionsTab";
 import CasesTab from "@/components/admin/CasesTab";
+import MinesTab from "@/components/admin/MinesTab";
 import UsersTab from "@/components/admin/UsersTab";
 import SettingsTab from "@/components/admin/SettingsTab";
 import StatsTab from "@/components/admin/StatsTab";
@@ -21,7 +22,7 @@ import OrdersTab from "@/components/admin/OrdersTab";
 import Link from "next/link";
 import ReceiptButton from "@/components/admin/ReceiptButton";
 
-type Tab = "orders" | "code" | "activity" | "stats" | "deposits" | "withdrawals" | "add" | "listed" | "auctions" | "cases" | "users" | "bans" | "settings";
+type Tab = "orders" | "code" | "activity" | "stats" | "deposits" | "withdrawals" | "add" | "listed" | "auctions" | "cases" | "mines" | "users" | "bans" | "settings";
 const TABS: { id: Tab; label: string }[] = [
   { id: "orders",      label: "📥 Arizalar" },
   { id: "code",        label: "🔑 Kod" },
@@ -32,6 +33,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "listed",      label: "📦 Saytdagi" },
   { id: "auctions",    label: "🔨 Auksion" },
   { id: "cases",       label: "Keyslar" },
+  { id: "mines",       label: "💣 Bombalar" },
   { id: "users",       label: "Foydalanuvchilar" },
   { id: "bans",        label: "🚫 Banlar" },
   { id: "settings",    label: "⚙️ Sozlamalar" },
@@ -264,6 +266,7 @@ export default function AdminPage() {
       {tab === "auctions" && <AuctionsTab />}
       {tab === "cases" && <CasesTab cases={cases} pool={pool} busy={busy} onSave={args => rpc("admin_save_case", args, "Keys saqlandi")} onSettings={args => rpc("admin_case_settings", args, "Sovrinlar saqlandi")} onGoal={args => rpc("admin_case_goal", args, "Maqsad saqlandi")} onRefresh={load}
         add={{ admins: adminOpts, me: profile.id, myTelegram: profile.telegram ?? null, rpc, after }} />}
+      {tab === "mines" && <MinesTab />}
       {tab === "users" && <UsersTab users={users} me={profile.id} busy={busy} rpc={rpc} after={after} onHistory={setHistory} />}
       {tab === "bans" && <BansTab after={after} />}
       {tab === "settings" && <SettingsTab me={profile.id} />}
