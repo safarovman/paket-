@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { supabase, errText } from "@/lib/supabase";
 import { useUser } from "@/components/UserProvider";
-import { RISKS, SPIN_ENABLED, casePrizes, game, num, rarity, som, type Account, type Case, type CasePrize, type Risk } from "@/lib/uzdrop";
+import { ITEM_TIERS, RISKS, SPIN_ENABLED, casePrizes, game, num, rarity, som, type Account, type Case, type CasePrize, type Risk } from "@/lib/uzdrop";
 import AccountCard from "@/components/AccountCard";
 import CaseArt from "@/components/CaseArt";
 import CodeCard from "@/components/CodeCard";
@@ -13,12 +13,13 @@ import PageHero, { EmptyState } from "@/components/PageHero";
 import Olmos, { Jeton, JetonIcon, OlmosIcon } from "@/components/Olmos";
 import { GameIcon } from "@/components/Icon";
 import JackpotReveal from "@/components/JackpotReveal";
+import { caseArt } from "@/lib/casePresets";
 import { setSoundOn, sfxOpen, sfxTick, sfxWin, soundOn, unlockAudio } from "@/lib/caseSound";
 
 type Item = Pick<Account, "id" | "title" | "game" | "rank" | "image_url" | "price"> & { images?: string[] | null; frame?: string | null };
-type Tile = { kind: "olmos" | "jeton"; n: number; img?: string; name?: string } | { kind: "account"; acc: Item };
+type Tile = { kind: "olmos" | "jeton"; n: number; img?: string; name?: string; r?: number } | { kind: "account"; acc: Item };
 type Info = { accounts: number; min_accounts: number; ready: boolean; account_chance: number; scale: number; goal?: number | null; progress?: number };
-type Result = { kind: "olmos" | "jeton" | "account"; amount: number; account: Item | null };
+type Result = { kind: "olmos" | "jeton" | "account"; amount: number; account: Item | null; prize?: CasePrize | null };
 
 const CELL = 148;          // katak eni + oraliq (px)
 const WIN_INDEX = 42;      // lentadagi yutuq joyi
@@ -53,7 +54,7 @@ function CaseList() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {cases.map(c => (
             <Link key={c.id} href={`/case?id=${c.id}`} className="panel p-4 text-center hover:-translate-y-1 transition-transform">
-              <div className="flex justify-center">{c.image_url ? <img src={c.image_url} alt="" className="h-28 object-contain" /> : <CaseArt color={c.color} icon="" />}</div>
+              <div className="flex justify-center">{c.image_url || caseArt(c.game) ? <img src={(c.image_url || caseArt(c.game))!} alt="" className="h-28 object-contain" /> : <CaseArt color={c.color} icon="" />}</div>
               <p className="font-black uppercase mt-3 truncate">{c.name}</p>
               <p className="text-xs text-muted flex items-center justify-center gap-1"><GameIcon game={c.game} className="w-3.5 h-3.5" />{game(c.game).name}</p>
               <p className="font-black text-accent mt-2"><Olmos n={c.price} /></p>
@@ -115,9 +116,9 @@ function CasePage({ id }: { id: string }) {
   const randomTile = useCallback((): Tile => {
     let r = Math.random();
     for (const x of odds.accs) { r -= x.chance; if (r <= 0) return { kind: "account", acc: x.a }; }
-    for (const x of odds.prizes) { r -= x.chance; if (r <= 0) return { kind: x.p.k, n: x.n, img: x.p.img, name: x.p.name }; }
+    for (const x of odds.prizes) { r -= x.chance; if (r <= 0) return { kind: x.p.k, n: x.n, img: x.p.img, name: x.p.name, r: x.p.r }; }
     const last = odds.prizes[0];
-    return last ? { kind: last.p.k, n: last.n, img: last.p.img, name: last.p.name } : { kind: "olmos", n: 1 };
+    return last ? { kind: last.p.k, n: last.n, img: last.p.img, name: last.p.name, r: last.p.r } : { kind: "olmos", n: 1 };
   }, [odds]);
   useEffect(() => { if (!spinning && odds.prizes.length) setStrip(Array.from({ length: STRIP }, randomTile)); /* eslint-disable-next-line */ }, [odds]);
 
@@ -129,8 +130,10 @@ function CasePage({ id }: { id: string }) {
     const { data, error } = await supabase.rpc("open_case", { p_case: c.id, p_risk: risk });
     if (error) { setMsg(errText(error)); setSpinning(false); load(); return; }
     const r = data as Result;
-    const win: Tile = r.kind === "account" && r.account ? { kind: "account", acc: r.account } : (() => { const m = odds.prizes.find(x => x.p.k === r.kind && x.n === r.amount)?.p;
-        return { kind: r.kind as "olmos" | "jeton", n: r.amount, img: m?.img, name: m?.name }; })();
+    const win: Tile = r.kind === "account" && r.account ? { kind: "account", acc: r.account } : (() => {
+        // Server aynan qaysi buyum tushganini qaytaradi (bir xil qiymatli buyumlar ko'p bo'lishi mumkin)
+        const m = r.prize ?? odds.prizes.find(x => x.p.k === r.kind && x.n === r.amount)?.p;
+        return { kind: r.kind as "olmos" | "jeton", n: r.amount, img: m?.img, name: m?.name, r: m?.r }; })();
     setWinPrize(win.kind === "account" ? null : win);
     const s = Array.from({ length: STRIP }, randomTile);
     s[WIN_INDEX] = win;
@@ -180,7 +183,7 @@ function CasePage({ id }: { id: string }) {
       <Link href="/case" className="text-sm text-muted hover:text-white">← Barcha keyslar</Link>
 
       <div className="text-center mt-4">
-        <div className="inline-block">{c.image_url ? <img src={c.image_url} alt="" className="h-28 mx-auto" /> : <CaseArt color={c.color} icon="" />}</div>
+        <div className="inline-block">{c.image_url || caseArt(c.game) ? <img src={(c.image_url || caseArt(c.game))!} alt="" className="h-28 mx-auto" /> : <CaseArt color={c.color} icon="" />}</div>
         <h1 className="h-title mt-3">{c.name}</h1>
         <p className="text-muted text-sm flex items-center justify-center gap-1.5">
           <GameIcon game={c.game} className="w-4 h-4" />{game(c.game).name} · ichida {items.length} ta akkaunt
@@ -245,7 +248,7 @@ function CasePage({ id }: { id: string }) {
 
       {/* Natija */}
       {res && res.kind === "account" && res.account && (
-        <JackpotReveal key={res.account.id} account={res.account} caseImage={c.image_url} caseColor={c.color} onSkip={() => setSkip(true)} skip={skip}>
+        <JackpotReveal key={res.account.id} account={res.account} caseImage={c.image_url || caseArt(c.game)} caseColor={c.color} onSkip={() => setSkip(true)} skip={skip}>
           <button onClick={keep} disabled={busy} className="btn-accent">Akkauntni olish</button>
           <button onClick={sell} disabled={busy} className="btn-ghost">Olmosga almashtirish +{som(res.account.price)}</button>
         </JackpotReveal>
@@ -292,9 +295,13 @@ function CasePage({ id }: { id: string }) {
       <h2 className="h-title mt-12 mb-4">Keys ichida — ehtimollar{RISKS.filter(r => casePrizes(c, r.id).length).length > 1 && <span className="text-muted text-base normal-case"> · {RISKS.find(r => r.id === risk)!.name} daraja</span>}</h2>
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
         {odds.prizes.map((x, i) => (
-          <div key={i} className="panel p-3 text-center">
-            <div className="flex justify-center h-14 items-center">{x.p.img ? <img src={x.p.img} alt="" className="max-h-14 max-w-full object-contain" /> : x.p.k === "jeton" ? <JetonIcon className="w-10 h-10" /> : <OlmosIcon className="w-10 h-10" />}</div>
-            {x.p.name && <p className="text-xs font-bold mt-1 line-clamp-1">{x.p.name}</p>}
+          <div key={i} className="panel p-3 text-center relative overflow-hidden">
+            {x.p.r !== undefined && ITEM_TIERS[x.p.r] && <>
+              <div className="absolute inset-0 opacity-25 pointer-events-none" style={{ background: `radial-gradient(circle at 50% 30%, ${ITEM_TIERS[x.p.r].color}, transparent 70%)` }} />
+              <div className="absolute inset-x-0 bottom-0 h-0.5" style={{ background: ITEM_TIERS[x.p.r].color }} />
+            </>}
+            <div className="relative flex justify-center h-14 items-center">{x.p.img ? <img src={x.p.img} alt="" className="max-h-14 max-w-full object-contain" /> : x.p.k === "jeton" ? <JetonIcon className="w-10 h-10" /> : <OlmosIcon className="w-10 h-10" />}</div>
+            {x.p.name && <p className="relative text-xs font-bold mt-1 line-clamp-1">{x.p.name}</p>}
             <p className={x.p.name ? "text-xs font-black text-accent" : "font-black mt-1"}>{num(x.n)} {x.p.k}</p>
             <p className="text-[11px] text-muted">{pct(x.chance)}</p>
           </div>
@@ -342,7 +349,7 @@ function TileView({ t }: { t: Tile }) {
     );
   }
   if (t.img) {
-    const r = rarity(t.n * (t.kind === "jeton" ? 5 : 1));
+    const r = t.r !== undefined && ITEM_TIERS[t.r] ? ITEM_TIERS[t.r] : rarity(t.n * (t.kind === "jeton" ? 5 : 1));
     return (
       <div className="relative shrink-0 w-[140px] h-[170px] rounded-xl bg-panel overflow-hidden flex flex-col items-center justify-center p-2">
         <div className="absolute inset-0 opacity-40" style={{ background: `radial-gradient(circle at 50% 42%, ${r.color}, transparent 70%)` }} />

@@ -48,7 +48,13 @@ export interface CasePrize {
   k: "olmos" | "jeton"; n: number; w: number;
   /** Ixtiyoriy ko'rinish: sovrin "buyum" sifatida ko'rsatiladi (masalan pichoq rasmi), qiymati baribir n olmos/jeton */
   name?: string; img?: string;
+  /** Nodirlik darajasi (0 Oddiy … 5 Mega) — buyum rangi uchun */
+  r?: number;
 }
+export const ITEM_TIERS = [
+  { name: "Oddiy", color: "#7F89B0" }, { name: "Kam", color: "#3D8BFF" }, { name: "Noyob", color: "#A08BFF" },
+  { name: "Epik", color: "#FF4D6A" }, { name: "Afsonaviy", color: "#FFC83D" }, { name: "Mega", color: "#FF8A1F" },
+];
 /** Xavf darajalari: past — tez-tez kichik; yuqori — ko'pincha juda kichik, kamdan-kam juda katta */
 export type Risk = "low" | "mid" | "high";
 export const RISKS: { id: Risk; name: string; hint: string }[] = [
