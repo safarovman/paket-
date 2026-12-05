@@ -26,11 +26,15 @@ export function prizeEv(prizes: CasePrize[], price: number) {
 export function caseEconomy(c: Case, poolPrices: number[]) {
   const avg = poolPrices.length ? poolPrices.reduce((a, b) => a + b, 0) / poolPrices.length : 0;
   // Akkaunt faqat maqsad bajarilganda tushadi
-  const pAcc = !avg || !c.goal ? 0 : Math.min(1, c.price / c.goal);
+  // (maqsad sof foyda bo'yicha: har spinda o'rtacha narx − sovrin qiymati qo'shiladi)
+  let pAcc = 0;
   const levels = RISKS.map(r => {
     const pr = r.id === "low" ? (c.prizes?.length ? c.prizes : DEFAULT_PRIZES) : casePrizes(c, r.id);
     if (!pr.length) return null;
-    const ev = (1 - pAcc) * prizeEv(pr, c.price) + pAcc * avg;
+    const pe = prizeEv(pr, c.price);
+    const p = !avg || !c.goal || pe >= c.price ? 0 : Math.min(1, (c.price - pe) / c.goal);
+    if (r.id === "low") pAcc = p;
+    const ev = (1 - p) * pe + p * avg;
     return { id: r.id, name: r.name, rtp: c.price ? ev / c.price : 0 };
   }).filter(Boolean) as { id: Risk; name: string; rtp: number }[];
   const rtp = levels.reduce((s, l) => s + l.rtp, 0) / (levels.length || 1);
@@ -102,7 +106,7 @@ export default function CasesTab({ cases, pool, busy, onSave, onSettings, onGoal
                 <p className="text-xs text-muted">{game(c.game).icon} {game(c.game).name} • narx <b className="text-accent">{som(c.price)}</b></p>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs mt-2">
                   <span>Akkauntlar qiymati: <b>{som(s.total)}</b></span>
-                  <span>{c.goal ? <>Akkaunt: <b>har {Math.ceil(c.goal / c.price)}-spinda</b></> : <span className="text-lose">Maqsad yo&apos;q — akkaunt tushmaydi</span>}</span>
+                  <span>{c.goal ? <>Akkaunt: <b>har {som(c.goal)} sof foydada</b></> : <span className="text-lose">Maqsad yo&apos;q — akkaunt tushmaydi</span>}</span>
                   <span>Qaytish: {s.e.levels.map(l => <b key={l.id} className="mr-1.5">{l.name} {(l.rtp * 100).toFixed(0)}%</b>)}</span>
                   <span className={edge >= 0 ? "text-win" : "text-lose"}>
                     Sayt foydasi ≈ <b>{edge.toFixed(0)}%</b>{edge < 0 && " ⚠️ zarar!"}
@@ -321,19 +325,19 @@ function GoalBox({ c, m, pool, busy, onGoal, onDone }: {
     <div className="mt-3 grid md:grid-cols-2 gap-3">
       <div className="rounded-xl border border-line p-3 space-y-2">
         <p className="font-extrabold text-sm">🎯 Maqsad</p>
-        <p className="text-xs text-muted">Keys shuncha olmos oqizganda akkaunt o&apos;sha spinni qilgan odamga tushadi (faqat bittasiga).
+        <p className="text-xs text-muted">Keysning SOF FOYDASI (tushgan olmos minus berilgan olmos/jeton, 1 jeton = 5 olmos) shu songa yetganda akkaunt o&apos;sha spinni qilgan odamga tushadi (faqat bittasiga). Katta sovrin tushsa progress kamayadi.
           Maqsad qo&apos;yilmasa akkaunt umuman tushmaydi (faqat olmos/jeton).</p>
         <div className="flex gap-2">
           <input className="input !py-2" inputMode="numeric" placeholder="masalan 1000" value={goal} onChange={e => setGoal(e.target.value.replace(/\D/g, ""))} />
           <button disabled={busy} className="btn-accent !py-2 whitespace-nowrap" onClick={() => onGoal(g)}>{g ? "Qo'yish" : "O'chirish"}</button>
         </div>
-        {g > 0 && <p className="text-xs text-muted">≈ har {Math.ceil(g / c.price)}-spinda akkaunt tushadi</p>}
+        {g > 0 && <p className="text-xs text-muted">Akkaunt tushishidan oldin sayt kamida {som(g)} foyda qiladi</p>}
         {c.goal ? (
           <div>
-            <div className="h-2 rounded-full bg-white/10 overflow-hidden"><div className="h-full bg-accent" style={{ width: `${pct}%` }} /></div>
-            <p className="text-xs mt-1">{som(progress)} / {som(c.goal)} • qoldi {som(Math.max(0, c.goal - progress))}</p>
+            <div className="h-2 rounded-full bg-white/10 overflow-hidden"><div className="h-full bg-accent" style={{ width: `${Math.max(0, pct)}%` }} /></div>
+            <p className="text-xs mt-1">{progress < 0 ? <b className="text-lose">{som(progress)} (katta sovrinlar berilgan)</b> : som(progress)} / {som(c.goal)} • qoldi {som(Math.max(0, c.goal - progress))}</p>
           </div>
-        ) : <p className="text-xs">Maqsad qo&apos;yilmagan • oxirgi akkauntdan beri {som(progress)} oqdi</p>}
+        ) : <p className="text-xs">Maqsad qo&apos;yilmagan • oxirgi akkauntdan beri sof foyda {som(progress)}</p>}
       </div>
       <div className="rounded-xl border border-line p-3 space-y-2">
         <p className="font-extrabold text-sm">🎁 Tasodifiy o&apos;yinchiga berish</p>

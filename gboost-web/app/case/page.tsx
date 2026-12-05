@@ -295,13 +295,13 @@ function CasePage({ id }: { id: string }) {
       {info.goal ? (
         <div className="panel p-4 mt-6">
           <p className="font-extrabold">Akkaunt qachon tushadi?</p>
-          <p className="text-sm text-muted mt-1">Bu keysda akkaunt tasodifiy emas: keysga jami {som(info.goal)} tushganda
-            (≈ har {Math.ceil(info.goal / c.price)}-spin) o&apos;sha spinni qilgan bitta o&apos;yinchiga akkaunt tushadi.
+          <p className="text-sm text-muted mt-1">Bu keysda akkaunt tasodifiy emas: keysning sof hisobi (tushgan olmos minus berilgan sovrinlar)
+            {" "}{som(info.goal)} ga yetganda o&apos;sha spinni qilgan bitta o&apos;yinchiga akkaunt tushadi.
             Qolgan spinlarda yuqoridagi olmos/jeton sovrinlari tushadi.</p>
           <div className="h-2 rounded-full bg-white/10 overflow-hidden mt-3">
-            <div className="h-full bg-accent" style={{ width: `${Math.min(100, (info.progress ?? 0) / info.goal * 100)}%` }} />
+            <div className="h-full bg-accent" style={{ width: `${Math.max(0, Math.min(100, (info.progress ?? 0) / info.goal * 100))}%` }} />
           </div>
-          <p className="text-xs text-muted mt-1">{som(info.progress ?? 0)} / {som(info.goal)}</p>
+          <p className="text-xs text-muted mt-1">{som(Math.max(0, info.progress ?? 0))} / {som(info.goal)}</p>
         </div>
       ) : null}
       {items.length > 0 && (
