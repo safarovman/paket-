@@ -196,7 +196,9 @@ function SettingsEditor({ c, busy, onSave }: { c: Case; busy: boolean; onSave: (
   const sums = (l: Risk) => rows[l].reduce((t, r) => t + (Number(r.pct) || 0), 0);
   const loss = (["low", "mid", "high"] as Risk[]).filter(l => (rtpOf(l) ?? 0) > 1);
   const bad = (["low", "mid", "high"] as Risk[]).filter(l => rows[l].length && Math.abs(sums(l) - 100) > 0.05);
-  const few = (["low", "mid", "high"] as Risk[]).filter(l => (l === "low" || rows[l].length > 0) && rows[l].length < MIN_CASE_ITEMS);
+  // Keysdagi har xil buyumlar soni (uchala daraja birgalikda) — kamida MIN_CASE_ITEMS
+  const distinct = new Set((["low", "mid", "high"] as Risk[]).flatMap(l => rows[l].map(r => r.img || r.name.trim() || `${r.k}:${r.amt}`))).size;
+  const few = distinct < MIN_CASE_ITEMS;
   const [presetGame, setPresetGame] = useState<string>((ART_GAMES as readonly string[]).includes(c.game) ? c.game : "pubg");
   const fillPreset = () => {
     if (!confirm("Barcha darajalardagi sovrinlar o'yin buyumlari (14 ta, rasm va nom bilan) bilan almashtiriladi. Davom etasizmi?")) return;
@@ -264,10 +266,10 @@ function SettingsEditor({ c, busy, onSave }: { c: Case; busy: boolean; onSave: (
         <div><label className="label">Kunlik limit (bo&apos;sh = yo&apos;q)</label><input className="input" inputMode="numeric" value={limit} onChange={e => setLimit(e.target.value)} /></div>
       </div>
       <p className="text-xs text-muted">Akkaunt faqat 🎯 Maqsad bajarilganda tushadi (barcha darajalarda bir xil). Qaytish hisobida 1 jeton ≈ {JETON_RATE} olmos.</p>
-      {few.length > 0 && <p className="text-xs text-lose font-bold">Har darajada kamida {MIN_CASE_ITEMS} ta sovrin bo&apos;lishi kerak: {few.map(l => `${RISKS.find(r => r.id === l)!.name} (${rows[l].length})`).join(", ")}</p>}
+      {few && <p className="text-xs text-lose font-bold">Keysda kamida {MIN_CASE_ITEMS} ta har xil buyum bo&apos;lishi kerak (uchala daraja birgalikda), hozir {distinct} ta.</p>}
       {bad.length > 0 && <p className="text-xs text-lose font-bold">Foizlar yig&apos;indisi 100% emas: {bad.map(l => RISKS.find(r => r.id === l)!.name).join(", ")}</p>}
       {loss.length > 0 && <p className="text-xs text-lose font-bold">⚠️ Zarar: {loss.map(l => RISKS.find(r => r.id === l)!.name).join(", ")} darajada o&apos;yinchiga keys narxidan ko&apos;p qaytadi — sayt pul yo&apos;qotadi!</p>}
-      <button disabled={busy || !rows.low.length || bad.length > 0 || few.length > 0} className="btn-accent w-full" onClick={() => (!loss.length || confirm("Diqqat: bu sozlamada sayt zarar ko'radi (o'yinchiga keys narxidan ko'p qaytadi). Baribir saqlaysizmi?")) && onSave({
+      <button disabled={busy || !rows.low.length || bad.length > 0 || few} className="btn-accent w-full" onClick={() => (!loss.length || confirm("Diqqat: bu sozlamada sayt zarar ko'radi (o'yinchiga keys narxidan ko'p qaytadi). Baribir saqlaysizmi?")) && onSave({
         p_case: c.id, p_prizes: fromRows(rows.low, c.price), p_min_accounts: Number(min) || 1,
         p_account_share: c.account_share ?? 0.15, p_daily_limit: Number(limit) || 0,
         p_risk_prizes: { mid: fromRows(rows.mid, c.price), high: fromRows(rows.high, c.price) },

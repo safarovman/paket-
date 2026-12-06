@@ -294,16 +294,19 @@ function CasePage({ id }: { id: string }) {
       {/* Ochiq ehtimollar */}
       <h2 className="h-title mt-12 mb-4">Keys ichida — ehtimollar{RISKS.filter(r => casePrizes(c, r.id).length).length > 1 && <span className="text-muted text-base normal-case"> · {RISKS.find(r => r.id === risk)!.name} daraja</span>}</h2>
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
-        {odds.prizes.map((x, i) => (
-          <div key={i} className="panel p-3 text-center relative overflow-hidden">
+        {/* Eng qimmat buyumlar birinchi — katta va yarqiragan */}
+        {[...odds.prizes].sort((a, b) => b.n * (b.p.k === "jeton" ? 5 : 1) - a.n * (a.p.k === "jeton" ? 5 : 1)).map((x, i) => (
+          <div key={i} className={`panel p-3 text-center relative overflow-hidden ${(x.p.r ?? 0) >= 5 ? "col-span-2 row-span-2 flex flex-col justify-center" : ""}`}
+            style={(x.p.r ?? 0) >= 4 && ITEM_TIERS[x.p.r!] ? { borderColor: ITEM_TIERS[x.p.r!].color, boxShadow: `0 0 26px -6px ${ITEM_TIERS[x.p.r!].color}` } : undefined}>
+            {(x.p.r ?? 0) >= 4 && ITEM_TIERS[x.p.r!] && <div className="absolute inset-0 animate-glow pointer-events-none" style={{ background: `radial-gradient(circle at 50% 35%, ${ITEM_TIERS[x.p.r!].color}55, transparent 65%)` }} />}
             {x.p.r !== undefined && ITEM_TIERS[x.p.r] && <>
               <div className="absolute inset-0 opacity-25 pointer-events-none" style={{ background: `radial-gradient(circle at 50% 30%, ${ITEM_TIERS[x.p.r].color}, transparent 70%)` }} />
               <div className="absolute inset-x-0 bottom-0 h-0.5" style={{ background: ITEM_TIERS[x.p.r].color }} />
             </>}
-            <div className="relative flex justify-center h-14 items-center">{x.p.img ? <img src={x.p.img} alt="" className="max-h-14 max-w-full object-contain" /> : x.p.k === "jeton" ? <JetonIcon className="w-10 h-10" /> : <OlmosIcon className="w-10 h-10" />}</div>
+            <div className={`relative flex justify-center items-center ${(x.p.r ?? 0) >= 5 ? "h-36" : "h-14"}`}>{x.p.img ? <img src={x.p.img} alt="" className="max-h-full max-w-full object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,.6)]" /> : x.p.k === "jeton" ? <JetonIcon className="w-10 h-10" /> : <OlmosIcon className="w-10 h-10" />}</div>
             {x.p.name && <p className="relative text-xs font-bold mt-1 line-clamp-1">{x.p.name}</p>}
-            <p className={x.p.name ? "text-xs font-black text-accent" : "font-black mt-1"}>{num(x.n)} {x.p.k}</p>
-            <p className="text-[11px] text-muted">{pct(x.chance)}</p>
+            <p className={`relative ${x.p.name ? "text-xs font-black text-accent" : "font-black mt-1"}`}>{num(x.n)} {x.p.k}</p>
+            <p className="relative text-[11px] text-muted">{x.p.r !== undefined && ITEM_TIERS[x.p.r] ? <span style={{ color: ITEM_TIERS[x.p.r].color }} className="font-bold">{ITEM_TIERS[x.p.r].name} · </span> : null}{pct(x.chance)}</p>
           </div>
         ))}
       </div>
