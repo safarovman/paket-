@@ -5,7 +5,7 @@ import type { CasePrize, Risk } from "@/lib/uzdrop";
 /** Asosiy sayt manzili — rasmlar admin paneldan ham ochilishi uchun to'liq manzil */
 export const SITE_ORIGIN = "https://uzdrop.ogiloyadirova.workers.dev";
 
-/** Keysda eng kamida nechta sovrin bo'lishi shart */
+/** Keysda (barcha darajalar birgalikda) eng kamida nechta har xil buyum bo'lishi shart */
 export const MIN_CASE_ITEMS = 10;
 
 export const ART_GAMES = ["pubg", "freefire", "cs2", "standoff2"] as const;
@@ -81,110 +81,14 @@ export const ITEM_NAMES: Record<ArtGame, string[]> = {
   ]
 };
 
-const LEVELS: Record<Risk, { n: number[]; w: number[] }> = {
-  "low": {
-    "n": [
-      1,
-      1,
-      2,
-      2,
-      3,
-      3,
-      4,
-      5,
-      6,
-      8,
-      10,
-      15,
-      20,
-      40
-    ],
-    "w": [
-      18.94,
-      18.95,
-      18.95,
-      8.78,
-      8.78,
-      8.78,
-      3.76,
-      3.76,
-      3.76,
-      1.88,
-      1.88,
-      0.7,
-      0.7,
-      0.38
-    ]
-  },
-  "mid": {
-    "n": [
-      1,
-      1,
-      1,
-      2,
-      3,
-      4,
-      5,
-      7,
-      9,
-      14,
-      20,
-      35,
-      50,
-      100
-    ],
-    "w": [
-      23.73,
-      23.76,
-      23.76,
-      5.95,
-      5.95,
-      5.95,
-      2.38,
-      2.38,
-      2.38,
-      1.34,
-      1.34,
-      0.45,
-      0.45,
-      0.18
-    ]
-  },
-  "high": {
-    "n": [
-      1,
-      1,
-      1,
-      1,
-      2,
-      2,
-      6,
-      8,
-      12,
-      25,
-      40,
-      80,
-      120,
-      300
-    ],
-    "w": [
-      28.66,
-      28.66,
-      28.66,
-      2.63,
-      2.63,
-      2.63,
-      1.31,
-      1.31,
-      1.31,
-      0.74,
-      0.74,
-      0.3,
-      0.3,
-      0.12
-    ]
-  }
-};
+/**
+ * Darajalar:
+ *  - low (Past): faqat Oddiy/Kam/Noyob — katta yutuq yo'q, o'yinchi "o'zida qoladi"
+ *  - mid (O'rtacha): hamma 14 buyum — kichikdan kattagacha
+ *  - high (Yuqori): o'rtacha buyumlar yo'q — yo juda kichik (Oddiy), yo juda katta (Epik/Afsonaviy/Mega)
+ * idx — buyum raqami (0…13), n — jeton (30 olmoslik keys uchun), w — foiz. Har daraja qaytishi ≈46%.
+ */
+const LEVELS: Record<Risk, { idx: number[]; n: number[]; w: number[] }> = {"low": {"idx": [0, 1, 2, 3, 4, 5, 6, 7, 8], "n": [1, 1, 2, 2, 3, 3, 4, 5, 6], "w": [9.57, 9.56, 9.56, 16.98, 16.98, 16.98, 6.79, 6.79, 6.79]}, "mid": {"idx": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], "n": [1, 1, 1, 2, 3, 4, 5, 7, 9, 14, 20, 35, 50, 100], "w": [26.0, 25.98, 25.98, 4.12, 4.12, 4.12, 1.76, 1.76, 1.76, 1.54, 1.54, 0.53, 0.53, 0.26]}, "high": {"idx": [0, 1, 2, 9, 10, 11, 12, 13], "n": [1, 1, 1, 25, 40, 80, 120, 300], "w": [32.28, 32.27, 32.27, 1.21, 1.21, 0.32, 0.32, 0.12]}};
 
 /** O'yin keysining standart rasmi */
 export const caseArt = (game: string | null | undefined, abs = false) =>
@@ -193,8 +97,8 @@ export const caseArt = (game: string | null | undefined, abs = false) =>
 /** O'yin uchun tayyor sovrinlar to'plami (uch daraja) */
 export function casePreset(game: string): Record<Risk, CasePrize[]> {
   const g = ((ART_GAMES as readonly string[]).includes(game) ? game : "pubg") as ArtGame;
-  const mk = (r: Risk): CasePrize[] => LEVELS[r].n.map((n, i) => ({
-    k: "jeton", n, w: LEVELS[r].w[i], name: ITEM_NAMES[g][i], r: ITEM_TIERS_IDX[i], img: `${SITE_ORIGIN}/case-art/${g}/item-${i + 1}.webp`,
+  const mk = (r: Risk): CasePrize[] => LEVELS[r].idx.map((i, j) => ({
+    k: "jeton", n: LEVELS[r].n[j], w: LEVELS[r].w[j], name: ITEM_NAMES[g][i], r: ITEM_TIERS_IDX[i], img: `${SITE_ORIGIN}/case-art/${g}/item-${i + 1}.webp`,
   }));
   return { low: mk("low"), mid: mk("mid"), high: mk("high") };
 }
