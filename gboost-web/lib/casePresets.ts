@@ -1,5 +1,5 @@
 // Avtomatik yaratilgan: o'yin uslubidagi keys buyumlari (rasmlar public/case-art/<o'yin>/ ichida).
-// Har darajada 14 ta buyum, qiymati (n) — 30 olmoslik keys uchun jeton, w — foiz. Qaytish ~46 foiz (1 jeton ~ 5 olmos).
+// Har darajada 14 ta buyum, qiymati (n) — 30 olmoslik keys uchun jeton, w — foiz. Qaytish ~46 foiz (1 jeton = 1 olmos, 0.1 aniqlikda).
 import type { CasePrize, Risk } from "@/lib/uzdrop";
 
 /** Asosiy sayt manzili — rasmlar admin paneldan ham ochilishi uchun to'liq manzil */
@@ -88,7 +88,11 @@ export const ITEM_NAMES: Record<ArtGame, string[]> = {
  *  - high (Yuqori): o'rtacha buyumlar yo'q — yo juda kichik (Oddiy), yo juda katta (Epik/Afsonaviy/Mega)
  * idx — buyum raqami (0…13), n — jeton (30 olmoslik keys uchun), w — foiz. Har daraja qaytishi ≈46%.
  */
-const LEVELS: Record<Risk, { idx: number[]; n: number[]; w: number[] }> = {"low": {"idx": [0, 1, 2, 3, 4, 5, 6, 7, 8], "n": [1, 1, 2, 2, 3, 3, 4, 5, 6], "w": [9.57, 9.56, 9.56, 16.98, 16.98, 16.98, 6.79, 6.79, 6.79]}, "mid": {"idx": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], "n": [1, 1, 1, 2, 3, 4, 5, 7, 9, 14, 20, 35, 50, 100], "w": [26.0, 25.98, 25.98, 4.12, 4.12, 4.12, 1.76, 1.76, 1.76, 1.54, 1.54, 0.53, 0.53, 0.26]}, "high": {"idx": [0, 1, 2, 9, 10, 11, 12, 13], "n": [1, 1, 1, 25, 40, 80, 120, 300], "w": [32.28, 32.27, 32.27, 1.21, 1.21, 0.32, 0.32, 0.12]}};
+const LEVELS: Record<Risk, { idx: number[]; n: number[]; w: number[] }> = {
+  low: { idx: [0, 1, 2, 3, 4, 5, 6, 7, 8], n: [3.5, 5.2, 7.8, 9.6, 12.4, 15.1, 18.5, 24.3, 32.1], w: [8.3, 8.51, 8.83, 16.09, 16.75, 17.4, 7.31, 7.94, 8.87] },
+  mid: { idx: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13], n: [1.2, 2.5, 3.8, 6.4, 9.7, 13.5, 18.5, 24.6, 32.1, 48.5, 72.4, 125, 185.5, 350], w: [19.5, 18.4, 16, 9, 8, 7, 6, 5, 4.5, 2.8, 1.8, 1.0, 0.6, 0.4] },
+  high: { idx: [0, 1, 2, 9, 10, 11, 12, 13], n: [1.1, 2.3, 3.5, 95.5, 150, 280, 450, 1000], w: [31.55, 31.55, 31.55, 2.0, 1.8, 0.8, 0.5, 0.25] },
+};
 
 /** O'yin keysining standart rasmi */
 export const caseArt = (game: string | null | undefined, abs = false) =>

@@ -115,9 +115,11 @@ export const accNo = (n?: number | null) => (n ? `#${n}` : "");
 
 /** Akkaunt spin hozircha o'chiq — "Tez kunda". Yoqish: NEXT_PUBLIC_SPIN=1 */
 export const SPIN_ENABLED = process.env.NEXT_PUBLIC_SPIN !== "0";
-/** Jeton: keysdan tushadi, faqat akkauntga almashtiriladi. 1 jeton = 5 olmoslik akkaunt qiymati */
-export const JETON_RATE = 5;
+/** Jeton: keysdan tushadi, akkauntga yoki olmosga almashtiriladi. 1 jeton = 1 olmoslik akkaunt qiymati (0.1 aniqlikda) */
+export const JETON_RATE = 1;
 export const jetonPrice = (olmos: number) => Math.max(1, Math.ceil(olmos / JETON_RATE));
+/** Jetonni 0.1 gacha pastga yaxlitlash */
+export const floor1 = (n: number) => Math.floor(n * 10 + 1e-9) / 10;
 
 /** Akkauntga ulanadigan platformalar (privyazkalar) */
 export const BINDINGS: { id: string; name: string; icon: string }[] = [
@@ -147,7 +149,11 @@ export const COMMISSION = 0.10;
 export const OLMOS_RATE = 847;
 export const CURRENCY = "olmos";
 /** Raqamni guruhlab yozadi: 12345 → "12 345" */
-export const num = (n: number | null | undefined) => Math.round(n ?? 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+export const num = (n: number | null | undefined) => {
+  const v = Math.round(Number(n ?? 0) * 10) / 10;
+  const [i, f] = Math.abs(v).toFixed(1).split(".");
+  return (v < 0 ? "-" : "") + i.replace(/\B(?=(\d{3})+(?!\d))/g, " ") + (f !== "0" ? "." + f : "");
+};
 /** Olmos summasi: 590 → "590 olmos" (eski nomi "som" saqlangan — hamma joyda olmos chiqadi) */
 export const som = (n: number | null | undefined) => `${num(n)} ${CURRENCY}`;
 export const olmos = som;
