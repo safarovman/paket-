@@ -25,7 +25,7 @@ const CELL = 148;          // katak eni + oraliq (px)
 const WIN_INDEX = 42;      // lentadagi yutuq joyi
 const STRIP = 50;
 
-const scaled = (p: CasePrize, scale: number) => Math.max(1, Math.round(p.n * scale));
+const scaled = (p: CasePrize, scale: number) => p.k === "jeton" ? Math.max(0.1, Math.round(p.n * scale * 10) / 10) : Math.max(1, Math.round(p.n * scale));
 
 // ---------- Keyslar ro'yxati ----------
 function CaseList() {
@@ -155,7 +155,7 @@ function CasePage({ id }: { id: string }) {
     setTimeout(() => requestAnimationFrame(tick), 60);
     setTimeout(() => {
       setRes(r); setSpinning(false); refresh(); load();
-      if (r.kind !== "account") sfxWin(r.kind === "jeton" && r.amount >= 12 * info!.scale);
+      if (r.kind !== "account") sfxWin(r.kind === "jeton" && r.amount >= 60 * info!.scale);
     }, 6600);
   };
 
@@ -197,7 +197,7 @@ function CasePage({ id }: { id: string }) {
           <p className="label text-center">Xavf darajasi</p>
           <div className="grid grid-cols-3 gap-2">
             {RISKS.filter(r => casePrizes(c, r.id).length).map(r => {
-              const top = casePrizes(c, r.id).reduce((a, p) => scaled(p, info.scale) * (p.k === "jeton" ? 5 : 1) > scaled(a, info.scale) * (a.k === "jeton" ? 5 : 1) ? p : a);
+              const top = casePrizes(c, r.id).reduce((a, p) => scaled(p, info.scale) > scaled(a, info.scale) ? p : a);
               return (
                 <button key={r.id} disabled={spinning} onClick={() => setRisk(r.id)}
                   className={`rounded-xl border px-2 py-2.5 transition-colors ${risk === r.id ? "border-accent bg-accent/10 text-white" : "border-line text-muted hover:text-white"}`}>
@@ -295,7 +295,7 @@ function CasePage({ id }: { id: string }) {
       <h2 className="h-title mt-12 mb-4">Keys ichida — ehtimollar{RISKS.filter(r => casePrizes(c, r.id).length).length > 1 && <span className="text-muted text-base normal-case"> · {RISKS.find(r => r.id === risk)!.name} daraja</span>}</h2>
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
         {/* Eng qimmat buyumlar birinchi — katta va yarqiragan */}
-        {[...odds.prizes].sort((a, b) => b.n * (b.p.k === "jeton" ? 5 : 1) - a.n * (a.p.k === "jeton" ? 5 : 1)).map((x, i) => (
+        {[...odds.prizes].sort((a, b) => b.n - a.n).map((x, i) => (
           <div key={i} className={`panel p-3 text-center relative overflow-hidden ${(x.p.r ?? 0) >= 5 ? "col-span-2 row-span-2 flex flex-col justify-center" : ""}`}
             style={(x.p.r ?? 0) >= 4 && ITEM_TIERS[x.p.r!] ? { borderColor: ITEM_TIERS[x.p.r!].color, boxShadow: `0 0 26px -6px ${ITEM_TIERS[x.p.r!].color}` } : undefined}>
             {(x.p.r ?? 0) >= 4 && ITEM_TIERS[x.p.r!] && <div className="absolute inset-0 animate-glow pointer-events-none" style={{ background: `radial-gradient(circle at 50% 35%, ${ITEM_TIERS[x.p.r!].color}55, transparent 65%)` }} />}
@@ -352,7 +352,7 @@ function TileView({ t }: { t: Tile }) {
     );
   }
   if (t.img) {
-    const r = t.r !== undefined && ITEM_TIERS[t.r] ? ITEM_TIERS[t.r] : rarity(t.n * (t.kind === "jeton" ? 5 : 1));
+    const r = t.r !== undefined && ITEM_TIERS[t.r] ? ITEM_TIERS[t.r] : rarity(t.n);
     return (
       <div className="relative shrink-0 w-[140px] h-[170px] rounded-xl bg-panel overflow-hidden flex flex-col items-center justify-center p-2">
         <div className="absolute inset-0 opacity-40" style={{ background: `radial-gradient(circle at 50% 42%, ${r.color}, transparent 70%)` }} />

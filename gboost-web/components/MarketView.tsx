@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { supabase, errText } from "@/lib/supabase";
 import { useUser } from "@/components/UserProvider";
-import { GAMES, game, jetonPrice, som, type Account } from "@/lib/uzdrop";
+import { GAMES, game, jetonPrice, num, som, type Account } from "@/lib/uzdrop";
 import AccountCard from "@/components/AccountCard";
 import ImageCarousel from "@/components/ImageCarousel";
 import AccountBindings from "@/components/AccountBindings";
@@ -251,7 +251,7 @@ export default function MarketView({ hero = false }: { hero?: boolean }) {
                           <Jeton n={jetonPrice(sel.price)} icon="w-4 h-4" /> bilan olish
                         </button>
                       : <Link href="/case" className="btn-ghost !py-2 !px-4 !text-sm gap-1.5 text-muted">
-                          <Jeton n={jetonPrice(sel.price)} icon="w-4 h-4" /> kerak{user ? ` · sizda ${profile?.jetons ?? 0}` : ""} — keys ochish
+                          <Jeton n={jetonPrice(sel.price)} icon="w-4 h-4" /> kerak{user ? ` · sizda ${num(profile?.jetons ?? 0)}` : ""} — keys ochish
                         </Link>}
                   </div>
                 </div>

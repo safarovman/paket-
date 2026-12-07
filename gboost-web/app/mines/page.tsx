@@ -4,7 +4,8 @@ import Link from "next/link";
 import clsx from "clsx";
 import { supabase, errText } from "@/lib/supabase";
 import { useUser } from "@/components/UserProvider";
-import { num } from "@/lib/uzdrop";
+import { floor1, num } from "@/lib/uzdrop";
+import DecInput from "@/components/DecInput";
 import PageHero from "@/components/PageHero";
 import { Jeton, JetonIcon } from "@/components/Olmos";
 import { setSoundOn, sfxBoom, sfxCash, sfxGem, soundOn, unlockAudio } from "@/lib/caseSound";
@@ -89,7 +90,7 @@ export default function MinesPage() {
   const ladder = useMemo(() => Array.from({ length: 25 - bombs }, (_, i) => mult(bombs, i + 1, rtp)), [bombs, rtp]);
   const openedN = game?.opened.length ?? 0;
   const curMult = active ? game!.mult : 0;
-  const cashNow = active ? Math.min(cfg?.max_win ?? Infinity, Math.floor(game!.bet * game!.mult)) : 0;
+  const cashNow = active ? Math.min(cfg?.max_win ?? Infinity, floor1(game!.bet * game!.mult)) : 0;
 
   const call = async (fn: string, args: Record<string, unknown>) => {
     setBusy(true); setErr(null);
@@ -190,10 +191,9 @@ export default function MinesPage() {
             <div className="flex items-center gap-2">
               <div className="relative flex-1">
                 <JetonIcon className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input className="input !pl-10 font-black" inputMode="numeric" disabled={active} value={bet || ""}
-                  onChange={e => setBet(Number(e.target.value.replace(/\D/g, "")) || 0)} />
+                <DecInput className="input !pl-10 font-black" disabled={active} value={bet} onChange={setBet} />
               </div>
-              <button type="button" disabled={active} className="btn-ghost !px-3 !py-2.5 text-xs" onClick={() => setBet(b => Math.max(cfg?.min ?? 1, Math.floor(b / 2)))}>½</button>
+              <button type="button" disabled={active} className="btn-ghost !px-3 !py-2.5 text-xs" onClick={() => setBet(b => Math.max(cfg?.min ?? 1, floor1(b / 2)))}>½</button>
               <button type="button" disabled={active} className="btn-ghost !px-3 !py-2.5 text-xs" onClick={() => setBet(b => Math.min(cfg?.max ?? 1000, have, b * 2))}>×2</button>
             </div>
             {cfg && <p className="text-[11px] text-muted mt-1">{num(cfg.min)} – {num(cfg.max)} jeton</p>}
@@ -254,7 +254,7 @@ export default function MinesPage() {
             <div className="lg:hidden mt-4">{actionBtn}</div>
             {!game && <p className="mt-4 text-center text-sm text-muted">Tikishni va bombalar sonini tanlab, o&apos;yinni boshlang.</p>}
             {active && game!.next_mult && (
-              <p className="mt-4 text-center text-sm text-muted">Keyingi jeton: <b className="text-accent">×{fx(game!.next_mult)}</b> · {num(Math.floor(game!.bet * game!.next_mult))} jeton</p>
+              <p className="mt-4 text-center text-sm text-muted">Keyingi jeton: <b className="text-accent">×{fx(game!.next_mult)}</b> · {num(floor1(game!.bet * game!.next_mult))} jeton</p>
             )}
           </div>
         </div>

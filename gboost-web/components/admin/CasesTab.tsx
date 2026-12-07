@@ -20,7 +20,7 @@ const DEFAULT_PRIZES: CasePrize[] = [
 export function prizeEv(prizes: CasePrize[], price: number) {
   const scale = price / 30;
   const W = prizes.reduce((s, p) => s + p.w, 0) || 1;
-  return prizes.reduce((s, p) => s + p.w * Math.max(1, Math.round(p.n * scale)) * (p.k === "jeton" ? JETON_RATE : 1), 0) / W;
+  return prizes.reduce((s, p) => s + p.w * (p.k === "jeton" ? Math.max(0.1, Math.round(p.n * scale * 10) / 10) * JETON_RATE : Math.max(1, Math.round(p.n * scale))), 0) / W;
 }
 
 /** Keysning taxminiy iqtisodi (har daraja uchun) */
@@ -173,7 +173,7 @@ export default function CasesTab({ cases, pool, busy, onSave, onSettings, onGoal
 type Row = { k: CasePrize["k"]; amt: string; pct: string; name: string; img: string; r?: number };
 const toRows = (pr: CasePrize[], price: number): Row[] => {
   const W = pr.reduce((t, p) => t + p.w, 0) || 1;
-  return pr.map(p => ({ k: p.k, amt: String(Math.max(1, Math.round(p.n * price / 30))), pct: String(+(p.w / W * 100).toFixed(2)), name: p.name ?? "", img: p.img ?? "", r: p.r }));
+  return pr.map(p => ({ k: p.k, amt: String(p.k === "jeton" ? Math.max(0.1, Math.round(p.n * price / 30 * 10) / 10) : Math.max(1, Math.round(p.n * price / 30))), pct: String(+(p.w / W * 100).toFixed(2)), name: p.name ?? "", img: p.img ?? "", r: p.r }));
 };
 const fromRows = (rows: Row[], price: number): CasePrize[] =>
   rows.map(r => ({ k: r.k, n: +(Number(r.amt) * 30 / price).toFixed(4), w: Number(r.pct),
@@ -244,7 +244,7 @@ function SettingsEditor({ c, busy, onSave }: { c: Case; busy: boolean; onSave: (
               <select className="input !py-2" value={r.k} onChange={e => set(i, "k", e.target.value)}>
                 <option value="olmos">Olmos</option><option value="jeton">Jeton</option>
               </select>
-              <input className="input !py-2" inputMode="numeric" value={r.amt} onChange={e => set(i, "amt", e.target.value.replace(/\D/g, ""))} placeholder="Miqdor" />
+              <input className="input !py-2" inputMode="decimal" value={r.amt} onChange={e => set(i, "amt", (e.target.value.replace(",", ".").replace(/[^\d.]/g, "").match(/^\d*(\.\d?)?/) ?? [""])[0])} placeholder="Miqdor" />
               <input className="input !py-2" inputMode="decimal" value={r.pct} onChange={e => set(i, "pct", e.target.value.replace(",", "."))} placeholder="%" />
               <button className="btn-ghost !py-2 !px-3" onClick={() => setRows({ ...rows, [lvl]: cur.filter((_, j) => j !== i) })}>×</button>
             </div>
@@ -265,7 +265,7 @@ function SettingsEditor({ c, busy, onSave }: { c: Case; busy: boolean; onSave: (
         <div><label className="label">Kamida akkaunt (qulf)</label><input className="input" inputMode="numeric" value={min} onChange={e => setMin(e.target.value)} /></div>
         <div><label className="label">Kunlik limit (bo&apos;sh = yo&apos;q)</label><input className="input" inputMode="numeric" value={limit} onChange={e => setLimit(e.target.value)} /></div>
       </div>
-      <p className="text-xs text-muted">Akkaunt faqat 🎯 Maqsad bajarilganda tushadi (barcha darajalarda bir xil). Qaytish hisobida 1 jeton ≈ {JETON_RATE} olmos.</p>
+      <p className="text-xs text-muted">Akkaunt faqat 🎯 Maqsad bajarilganda tushadi (barcha darajalarda bir xil). Qaytish hisobida 1 jeton = {JETON_RATE} olmos.</p>
       {few && <p className="text-xs text-lose font-bold">Keysda kamida {MIN_CASE_ITEMS} ta har xil buyum bo&apos;lishi kerak (uchala daraja birgalikda), hozir {distinct} ta.</p>}
       {bad.length > 0 && <p className="text-xs text-lose font-bold">Foizlar yig&apos;indisi 100% emas: {bad.map(l => RISKS.find(r => r.id === l)!.name).join(", ")}</p>}
       {loss.length > 0 && <p className="text-xs text-lose font-bold">⚠️ Zarar: {loss.map(l => RISKS.find(r => r.id === l)!.name).join(", ")} darajada o&apos;yinchiga keys narxidan ko&apos;p qaytadi — sayt pul yo&apos;qotadi!</p>}
@@ -350,7 +350,7 @@ function GoalBox({ c, m, pool, busy, onGoal, onDone }: {
     <div className="mt-3 grid md:grid-cols-2 gap-3">
       <div className="rounded-xl border border-line p-3 space-y-2">
         <p className="font-extrabold text-sm">🎯 Maqsad</p>
-        <p className="text-xs text-muted">Keysning SOF FOYDASI (tushgan olmos minus berilgan olmos/jeton, 1 jeton = 5 olmos) shu songa yetganda akkaunt o&apos;sha spinni qilgan odamga tushadi (faqat bittasiga). Katta sovrin tushsa progress kamayadi.
+        <p className="text-xs text-muted">Keysning SOF FOYDASI (tushgan olmos minus berilgan olmos/jeton, 1 jeton = 1 olmos) shu songa yetganda akkaunt o&apos;sha spinni qilgan odamga tushadi (faqat bittasiga). Katta sovrin tushsa progress kamayadi.
           Maqsad qo&apos;yilmasa akkaunt umuman tushmaydi (faqat olmos/jeton).</p>
         <div className="flex gap-2">
           <input className="input !py-2" inputMode="numeric" placeholder="masalan 1000" value={goal} onChange={e => setGoal(e.target.value.replace(/\D/g, ""))} />
@@ -430,7 +430,7 @@ function ExchangeSettings() {
   }, []);
   const save = async () => {
     setBusy(true); setMsg(null);
-    const { error } = await supabase.rpc("admin_set_jeton_exchange", { p_rate: Number(rate), p_min: Number(min) || 1, p_enabled: on });
+    const { error } = await supabase.rpc("admin_set_jeton_exchange", { p_rate: Number(rate), p_min: Number(min) || 0.1, p_enabled: on });
     setBusy(false); setMsg(error ? "❌ " + errText(error) : "✅ Saqlandi");
   };
   const r = Number(rate) || 0;
@@ -439,11 +439,11 @@ function ExchangeSettings() {
       <p className="font-extrabold text-sm">💱 Jetonni olmosga almashtirish</p>
       <div className="grid grid-cols-2 sm:grid-cols-[1fr_1fr_auto_auto] gap-2 items-end">
         <div><label className="label">1 jeton = ? olmos</label><input className="input !py-2" inputMode="decimal" value={rate} onChange={e => setRate(e.target.value.replace(",", "."))} /></div>
-        <div><label className="label">Kamida, jeton</label><input className="input !py-2" inputMode="numeric" value={min} onChange={e => setMin(e.target.value.replace(/\D/g, ""))} /></div>
+        <div><label className="label">Kamida, jeton</label><input className="input !py-2" inputMode="decimal" value={min} onChange={e => setMin(e.target.value.replace(",", ".").replace(/[^\d.]/g, ""))} /></div>
         <label className="flex items-center gap-2 text-sm h-10"><input type="checkbox" checked={on} onChange={e => setOn(e.target.checked)} /> Yoqilgan</label>
         <button disabled={busy || !r} className="btn-accent !py-2" onClick={save}>Saqlash</button>
       </div>
-      <p className="text-[11px] text-muted">Sovrinlar foydasi 1 jeton ≈ {JETON_RATE} olmos deb hisoblangan.
+      <p className="text-[11px] text-muted">Sovrinlar foydasi 1 jeton = {JETON_RATE} olmos deb hisoblangan.
         {r > JETON_RATE ? <b className="text-lose"> Kurs {JETON_RATE} dan yuqori — keyslar zararga ishlashi mumkin!</b>
           : r < JETON_RATE ? " Kurs pastroq bo'lsa, o'yinchilar jetonni ko'proq akkauntga almashtiradi — bu sayt uchun foydaliroq." : ""}
         {msg && <b className="ml-2">{msg}</b>}</p>

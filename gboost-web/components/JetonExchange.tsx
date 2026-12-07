@@ -4,6 +4,7 @@ import Link from "next/link";
 import { supabase, errText } from "@/lib/supabase";
 import { useUser } from "@/components/UserProvider";
 import { num } from "@/lib/uzdrop";
+import DecInput from "@/components/DecInput";
 import Olmos, { Jeton, JetonIcon } from "@/components/Olmos";
 
 export interface ExchangeCfg { rate: number; min: number; enabled: boolean }
@@ -51,12 +52,11 @@ export default function JetonExchange() {
       ) : (
         <>
           <p className="text-xs text-muted">Kurs: <b className="text-white">1 jeton = {num(cfg.rate)} olmos</b> · kamida {num(cfg.min)} jeton.
-            Yoki jetonlarni <Link href="/market" className="text-accent font-bold">akkauntlarga</Link> almashtiring (1 jeton ≈ 5 olmoslik akkaunt qiymati).</p>
+            Yoki jetonlarni <Link href="/market" className="text-accent font-bold">akkauntlarga</Link> almashtiring (1 jeton = 1 olmoslik akkaunt qiymati).</p>
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
               <JetonIcon className="w-5 h-5 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input className="input !pl-10 font-black" inputMode="numeric" value={amt || ""}
-                onChange={e => setAmt(Math.min(have, Number(e.target.value.replace(/\D/g, "")) || 0))} placeholder="0" />
+              <DecInput className="input !pl-10 font-black" value={amt} onChange={n => setAmt(Math.min(have, n))} placeholder="0" />
             </div>
             <button type="button" className="btn-ghost !py-2.5 !px-3 text-xs" onClick={() => setAmt(have)}>Hammasi</button>
           </div>
