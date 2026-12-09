@@ -80,7 +80,7 @@ export default function MinesPage() {
 
   useEffect(() => {
     if (!user) return;
-    supabase.rpc("mines_state").then(({ data }) => { if (data) { const g = data as Game; setGame(g); setBombs(g.bombs); setBet(g.bet); } });
+    supabase.rpc("mines_state").then(({ data }) => { if (data) { const g = data as Game; setGame(g); if (g.status === "active") { setBombs(g.bombs); setBet(g.bet); } } });
   }, [user]);
 
   const active = game?.status === "active";
@@ -88,7 +88,20 @@ export default function MinesPage() {
   const minB = cfg?.min_bombs ?? 1;
   const maxB = Math.max(minB, cfg?.max_bombs ?? 24);
   const rtp = active && game?.rtp ? Number(game.rtp) : (liveRtp ?? cfg?.rtp ?? 0.9);
-  const ladder = useMemo(() => Array.from({ length: 25 - bombs }, (_, i) => mult(bombs, i + 1, rtp)), [bombs, rtp]);
+  // Faol o'yin bo'lmasa bomba sonini sozlamadagi oraliqda ushlab turamiz
+  useEffect(() => { if (!active) setBombs(b => Math.min(maxB, Math.max(minB, b))); }, [active, minB, maxB]);
+  // Koeffitsiyentlar: yutuq chegarasi (max_win) dan oshganini ko'rsatmaymiz — chegaraga yetganda o'yin o'zi tugaydi
+  const ladderBet = active ? game!.bet : bet;
+  const capMult = cfg?.max_win && ladderBet > 0 ? cfg.max_win / ladderBet : Infinity;
+  const ladder = useMemo(() => {
+    const out: number[] = [];
+    for (let k = 1; k <= 25 - bombs; k++) {
+      const m = mult(bombs, k, rtp);
+      if (m >= capMult) { out.push(Math.floor(capMult * 100) / 100); break; }
+      out.push(m);
+    }
+    return out;
+  }, [bombs, rtp, capMult]);
   const openedN = game?.opened.length ?? 0;
   const curMult = active ? game!.mult : 0;
   const cashNow = active ? Math.min(cfg?.max_win ?? Infinity, floor1(game!.bet * game!.mult)) : 0;
@@ -232,7 +245,7 @@ export default function MinesPage() {
                   : active && i + 1 === openedN + 1 ? "border-accent/70 text-accent bg-accent/10"
                   : i + 1 <= openedN && active ? "border-line text-white/40"
                   : m < 1 ? "border-line text-lose/70 bg-panel" : "border-line text-muted bg-panel")}>
-                ×{fx(m)}
+                ×{fx(m)}{i === ladder.length - 1 && m < mult(bombs, i + 1, rtp) && " MAX"}
               </span>
             ))}
           </div>
