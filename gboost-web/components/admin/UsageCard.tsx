@@ -2,11 +2,11 @@
 import { useEffect, useState } from "react";
 import { supabase, errText } from "@/lib/supabase";
 
-/** Supabase bepul tarif limitlari (Free plan). Tarif o'zgarsa shu yerda yangilang. */
+/** Supabase Pro tarif limitlari (narxga kiradigan qismi). Tarif o'zgarsa shu yerda yangilang. */
 const LIMITS = {
-  db: 500 * 1024 * 1024,        // Baza: 500 MB
-  storage: 1024 * 1024 * 1024,  // Fayl ombori: 1 GB
-  mau: 50_000,                  // Oylik faol foydalanuvchilar
+  db: 8 * 1024 ** 3,            // Baza diski: 8 GB (loyiha uchun)
+  storage: 100 * 1024 ** 3,     // Fayl ombori: 100 GB (tashkilot bo'yicha)
+  mau: 100_000,                 // Oylik faol foydalanuvchilar
 };
 
 interface Usage {
@@ -32,7 +32,7 @@ function Bar({ label, used, limit, text, hint }: { label: string; used: number; 
         <div className="h-full rounded-full transition-all" style={{ width: `${Math.max(pct, used > 0 ? 1 : 0)}%`, background: color }} />
       </div>
       <p className="text-[11px] text-muted mt-1.5">{hint}</p>
-      {pct >= 80 && <p className="text-[11px] font-bold text-lose mt-1">⚠️ Limitga yaqin — Supabase Pro ($25/oy) ga o&apos;tishni o&apos;ylang.</p>}
+      {pct >= 80 && <p className="text-[11px] font-bold text-lose mt-1">⚠️ Limitga yaqin — oshgan qismi uchun Supabase qo&apos;shimcha haq oladi.</p>}
     </div>
   );
 }
@@ -56,15 +56,15 @@ export default function UsageCard() {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <p className="font-black uppercase text-sm">📦 Bepul tarif limitlari (Supabase)</p>
+        <p className="font-black uppercase text-sm">📦 Pro tarif limitlari (Supabase)</p>
         <button onClick={load} className="text-xs font-bold text-accent">↻ Yangilash</button>
       </div>
       <div className="grid sm:grid-cols-3 gap-3">
-        <Bar label="Baza hajmi" used={u.db_bytes} limit={LIMITS.db} text={`${mb(u.db_bytes)} / 500 MB`}
+        <Bar label="Baza hajmi" used={u.db_bytes} limit={LIMITS.db} text={`${mb(u.db_bytes)} / 8 GB`}
           hint="Foydalanuvchilar, akkauntlar, tranzaksiyalar" />
-        <Bar label="Fayllar (rasmlar)" used={u.storage_bytes} limit={LIMITS.storage} text={`${mb(u.storage_bytes)} / 1 GB`}
-          hint={`${num(u.storage_files)} ta fayl · R2 ga o'tilsa 10 GB bepul`} />
-        <Bar label="Faol foydalanuvchilar (30 kun)" used={u.mau} limit={LIMITS.mau} text={`${num(u.mau)} / 50 000`}
+        <Bar label="Fayllar (rasmlar)" used={u.storage_bytes} limit={LIMITS.storage} text={`${mb(u.storage_bytes)} / 100 GB`}
+          hint={`${num(u.storage_files)} ta fayl · limit tashkilotdagi barcha loyihalar uchun umumiy`} />
+        <Bar label="Faol foydalanuvchilar (30 kun)" used={u.mau} limit={LIMITS.mau} text={`${num(u.mau)} / 100 000`}
           hint={`Jami ro'yxatdan o'tgan: ${num(u.users)}`} />
       </div>
       <button onClick={() => setOpen(!open)} className="text-xs text-muted hover:text-white">
@@ -80,7 +80,7 @@ export default function UsageCard() {
           ))}
         </div>
       )}
-      <p className="text-[11px] text-muted">Trafik (egress, oyiga 5 GB) bu yerda ko&apos;rinmaydi — uni Supabase → Usage sahifasida tekshiring. Cloudflare saytlari uchun limit yo&apos;q.</p>
+      <p className="text-[11px] text-muted">Trafik (egress, oyiga 250 GB, tashkilot bo&apos;yicha umumiy) bu yerda ko&apos;rinmaydi — uni Supabase → Usage sahifasida tekshiring. Cloudflare saytlari uchun limit yo&apos;q.</p>
     </div>
   );
 }
