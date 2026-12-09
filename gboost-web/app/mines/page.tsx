@@ -10,7 +10,7 @@ import PageHero from "@/components/PageHero";
 import { Jeton, JetonIcon } from "@/components/Olmos";
 import { setSoundOn, sfxBoom, sfxCash, sfxGem, soundOn, unlockAudio } from "@/lib/caseSound";
 
-interface Cfg { enabled: boolean; rtp: number; min: number; max: number; max_win: number; min_bombs?: number }
+interface Cfg { enabled: boolean; rtp: number; min: number; max: number; max_win: number; min_bombs?: number; max_bombs?: number }
 interface Game {
   id: string; bet: number; bombs: number; opened: number[]; status: "active" | "won" | "lost"; payout: number;
   rtp?: number; mult: number; next_mult: number | null; mines: number[] | null; jetons: number; boom?: number;
@@ -67,7 +67,7 @@ export default function MinesPage() {
     setSound(soundOn());
     supabase.from("site_settings").select("value").eq("key", "mines").maybeSingle().then(({ data }) => {
       const c = data?.value as Cfg | undefined;
-      if (c) { setCfg(c); setBombs(b => Math.max(c.min_bombs ?? 1, b)); setBet(b => Math.min(Math.max(c.min, b), c.max)); }
+      if (c) { setCfg(c); setBombs(b => Math.min(c.max_bombs ?? 24, Math.max(c.min_bombs ?? 1, b))); setBet(b => Math.min(Math.max(c.min, b), c.max)); }
     });
     loadRecent();
   }, [loadRecent]);
@@ -86,6 +86,7 @@ export default function MinesPage() {
   const active = game?.status === "active";
   const have = active ? (game?.jetons ?? 0) : (profile?.jetons ?? 0);
   const minB = cfg?.min_bombs ?? 1;
+  const maxB = Math.max(minB, cfg?.max_bombs ?? 24);
   const rtp = active && game?.rtp ? Number(game.rtp) : (liveRtp ?? cfg?.rtp ?? 0.9);
   const ladder = useMemo(() => Array.from({ length: 25 - bombs }, (_, i) => mult(bombs, i + 1, rtp)), [bombs, rtp]);
   const openedN = game?.opened.length ?? 0;
@@ -202,13 +203,13 @@ export default function MinesPage() {
           <div>
             <p className="label">Bombalar soni: <b className="text-white">{bombs}</b></p>
             <div className="grid grid-cols-5 gap-1.5">
-              {[3, 5, 10, 15, 24].filter(n => n >= minB).map(n => (
+              {Array.from(new Set([3, 5, 10, 15, maxB])).filter(n => n >= minB && n <= maxB).map(n => (
                 <button key={n} type="button" disabled={active} onClick={() => setBombs(n)}
                   className={clsx("rounded-lg py-2 text-sm font-black border transition-colors",
                     bombs === n ? "bg-lose/20 border-lose text-white" : "bg-bg border-line text-muted hover:text-white")}>{n}</button>
               ))}
             </div>
-            <input type="range" min={minB} max={24} value={bombs} disabled={active} onChange={e => setBombs(Number(e.target.value))}
+            <input type="range" min={minB} max={maxB} value={bombs} disabled={active} onChange={e => setBombs(Number(e.target.value))}
               className="w-full mt-2 accent-[#FF4D6A]" />
           </div>
 
@@ -264,7 +265,7 @@ export default function MinesPage() {
       <div className="grid md:grid-cols-2 gap-5">
         <div className="panel p-5 space-y-2 text-sm text-muted">
           <p className="font-black text-white uppercase">Qanday o&apos;ynaladi</p>
-          <p>1. Jeton miqdorini va bombalar sonini ({minB}–24) tanlang. Bombalar qancha ko&apos;p bo&apos;lsa, har jeton shuncha qimmat.</p>
+          <p>1. Jeton miqdorini va bombalar sonini ({minB}–{maxB}) tanlang. Bombalar qancha ko&apos;p bo&apos;lsa, har jeton shuncha qimmat.</p>
           <p>2. Kataklarni bittalab oching. Jeton chiqsa — koeffitsiyent oshadi, istalgan payt &quot;Olish&quot;ni bosib yutuqni olasiz.</p>
           <p>3. Bomba chiqsa — tikilgan jeton yonadi va barcha bombalar joyi ko&apos;rsatiladi.</p>
           <p className="text-xs">Bombalar joyi o&apos;yin boshida serverda tasodifiy tanlanadi va o&apos;yin tugaguncha hech kimga ko&apos;rinmaydi. Bir o&apos;yinda eng ko&apos;p yutuq: {num(cfg?.max_win ?? 0)} jeton.</p>

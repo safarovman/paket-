@@ -6,7 +6,7 @@ import { num } from "@/lib/uzdrop";
 import { uploadImage } from "@/lib/upload";
 
 interface Dyn { enabled: boolean; low_players: number; low_edge: number; high_players: number; high_edge: number; window: number }
-interface Cfg { enabled: boolean; rtp: number; min: number; max: number; max_win: number; min_bombs?: number; dynamic?: Dyn }
+interface Cfg { enabled: boolean; rtp: number; min: number; max: number; max_win: number; min_bombs?: number; max_bombs?: number; dynamic?: Dyn }
 interface Stats {
   games: number; active: number; players: number; bet: number; paid: number; wins: number; today_bet: number; today_paid: number;
   recent: { created_at: string; username: string | null; bet: number; bombs: number; status: string; payout: number; opened: number }[];
@@ -33,7 +33,7 @@ export default function MinesTab() {
     if (!cfg) return;
     setBusy(true); setMsg(null);
     const { error } = await supabase.rpc("admin_set_mines", {
-      p_enabled: cfg.enabled, p_rtp: cfg.rtp, p_min: cfg.min, p_max: cfg.max, p_max_win: cfg.max_win, p_min_bombs: cfg.min_bombs ?? 3,
+      p_enabled: cfg.enabled, p_rtp: cfg.rtp, p_min: cfg.min, p_max: cfg.max, p_max_win: cfg.max_win, p_min_bombs: cfg.min_bombs ?? 3, p_max_bombs: cfg.max_bombs ?? 16,
     });
     setBusy(false);
     setMsg(error ? { ok: false, t: errText(error) } : { ok: true, t: "Saqlandi" });
@@ -89,11 +89,12 @@ export default function MinesTab() {
             <input type="range" min={70} max={98} value={Math.round(cfg.rtp * 100)} onChange={e => set("rtp", Number(e.target.value) / 100)} className="w-full accent-[#FFC83D]" />
             <span className="text-[11px] text-muted">Har tikilgan 100 jetondan o&apos;rtacha {Math.round(cfg.rtp * 100)} tasi qaytadi. Tavsiya: 88–92%. Juda past qilinsa koeffitsiyentlar kichrayib, o&apos;yinchilar qiziqmay qoladi.</span>
           </label>
-          <div className="grid sm:grid-cols-4 gap-3">
+          <div className="grid sm:grid-cols-5 gap-3">
             {field("Eng kam tikish", "min")}
             {field("Eng ko'p tikish", "max")}
             {field("Eng ko'p yutuq", "max_win", "Bir o'yinda, jeton")}
             {field("Eng kam bomba", "min_bombs", "3 dan kam bo'lsa birinchi katak tikishdan kam to'laydi")}
+            {field("Eng ko'p bomba", "max_bombs", "Ko'p bomba = juda katta koeffitsient va katta tavakkal. Tavsiya: 15–16")}
           </div>
           <button onClick={save} disabled={busy} className="btn-accent">{busy ? "Saqlanmoqda…" : "Saqlash"}</button>
           {msg && <p className={clsx("text-sm font-bold", msg.ok ? "text-win" : "text-lose")}>{msg.t}</p>}
