@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://uzzdrop.com/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
+  <url><loc>https://uzzdrop.com/market/</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://uzzdrop.com/games/</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://uzzdrop.com/case/</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://uzzdrop.com/mines/</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://uzzdrop.com/auction/</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://uzzdrop.com/register/</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://uzzdrop.com/login/</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://uzzdrop.com/terms/</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://uzzdrop.com/privacy/</loc><changefreq>daily</changefreq><priority>0.7</priority></url>
+</urlset>
