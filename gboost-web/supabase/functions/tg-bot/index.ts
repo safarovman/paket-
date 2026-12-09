@@ -24,7 +24,8 @@ const TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
 const OWNERS = (Deno.env.get("TELEGRAM_ADMIN_CHAT_IDS") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 const RATE = 847;            // 1 olmos = 847 so'm
 const MIN = 10_000, MAX = 10_000_000; // so'm
-const SITE = "https://uzdrop.ogiloyadirova.workers.dev";
+const SITE = "https://uzzdrop.com";
+const siteKb = (text: string, path = "") => ({ inline_keyboard: [[{ text, url: `${SITE}${path}` }]] });
 
 const B_TOPUP = "➕ Hisob to'ldirish";
 const B_CANCEL = "⬅️ Bekor qilish";
@@ -95,7 +96,8 @@ async function welcome(chat: number) {
   return send(chat,
     "👋 <b>UzzDrop</b> botiga xush kelibsiz!\n\n" +
     `<b>${B_TOPUP}</b> — saytdagi hisobingizni olmos bilan to'ldirish.\n` +
-    `<b>${B_CODE}</b> — sotib olgan akkauntingizning maxfiy kodini yuborib, login/parolni olish.`, { reply_markup: mainKb });
+    `<b>${B_CODE}</b> — sotib olgan akkauntingizning maxfiy kodini yuborib, login/parolni olish.`, { reply_markup: mainKb })
+    .then(() => send(chat, "🌐 Saytimiz: <b>uzzdrop.com</b>", { reply_markup: siteKb("🌐 Saytni ochish") }));
 }
 
 async function askId(chat: number) {
@@ -258,7 +260,7 @@ async function announce(r: Record<string, any>, kind: "approved" | "credited" | 
       : kind === "approved"
         ? `✅ <b>Hisobingizni admin ko'rib tasdiqladi!</b>\n\n💎 ${grp(r.amount)} olmos tez orada hisobingizga qo'shiladi — qo'shilganda shu yerga xabar keladi.`
         : `❌ <b>Uzr, sizda muammolar borligi uchun hisobingizni to'ldira olmadik.</b>\n\n🔖 So'rov: <code>${esc(r.code)}</code>`;
-    await send(r.chat, text, { reply_markup: mainKb });
+    await send(r.chat, text, { reply_markup: kind === "credited" ? siteKb("🛒 Saytga o'tish", "/market/") : mainKb });
   }
   void by; // admin nomi botda ko'rsatilmaydi
   const label = kind === "credited" ? "💎 Balans to'ldirildi" : kind === "approved" ? "✅ Tasdiqlandi" : "❌ Rad etildi";
