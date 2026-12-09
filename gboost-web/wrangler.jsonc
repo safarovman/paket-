@@ -3,11 +3,6 @@
 {
   "name": "uzdrop",
   "compatibility_date": "2026-11-01",
-  "workers_dev": true,
-  "routes": [
-    { "pattern": "uzzdrop.com", "custom_domain": true },
-    { "pattern": "www.uzzdrop.com", "custom_domain": true }
-  ],
   "assets": {
     "directory": "./out",
     "not_found_handling": "404-page"
