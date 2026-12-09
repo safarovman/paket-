@@ -294,3 +294,5 @@ begin
 end $$;
 
 notify pgrst, 'reload schema';
+
+-- 44 (alohida migratsiya mines_max_bombs): eng ko'p bomba sozlamasi, max_bombs=16, max=500, max_win=3000, low_edge=15
