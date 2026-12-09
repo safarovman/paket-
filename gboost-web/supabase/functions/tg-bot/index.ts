@@ -23,7 +23,7 @@ const TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
 // Asosiy adminlar (secret) — karta, adminlar va eslatmalarni boshqaradi
 const OWNERS = (Deno.env.get("TELEGRAM_ADMIN_CHAT_IDS") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 const RATE = 847;            // 1 olmos = 847 so'm
-const MIN = 10_000, MAX = 10_000_000; // so'm
+const MIN = 35_000, MAX = 10_000_000; // so'm
 const SITE = "https://uzzdrop.com";
 const siteKb = (text: string, path = "") => ({ inline_keyboard: [[{ text, url: `${SITE}${path}` }]] });
 
