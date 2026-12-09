@@ -20,7 +20,8 @@ const DEFAULT_PRIZES: CasePrize[] = [
 export function prizeEv(prizes: CasePrize[], price: number) {
   const scale = price / 30;
   const W = prizes.reduce((s, p) => s + p.w, 0) || 1;
-  return prizes.reduce((s, p) => s + p.w * (p.k === "jeton" ? Math.max(0.1, Math.round(p.n * scale * 10) / 10) * JETON_RATE : Math.max(1, Math.round(p.n * scale))), 0) / W;
+  // ×1.1 — buyum n…n×1.4 oraliqda tushadi, o'rtachasi n×1.1 (open_case: 1 + 0.4·u³)
+  return 1.1 * prizes.reduce((s, p) => s + p.w * (p.k === "jeton" ? Math.max(0.1, Math.round(p.n * scale * 10) / 10) * JETON_RATE : Math.max(1, Math.round(p.n * scale))), 0) / W;
 }
 
 /** Keysning taxminiy iqtisodi (har daraja uchun) */

@@ -25,7 +25,11 @@ const CELL = 148;          // katak eni + oraliq (px)
 const WIN_INDEX = 42;      // lentadagi yutuq joyi
 const STRIP = 50;
 
-const scaled = (p: CasePrize, scale: number) => p.k === "jeton" ? Math.max(0.1, Math.round(p.n * scale * 10) / 10) : Math.max(1, Math.round(p.n * scale));
+const scaled = (p: CasePrize, scale: number, f = 1) => p.k === "jeton" ? Math.max(0.1, Math.round(p.n * scale * f * 10) / 10) : Math.max(1, Math.round(p.n * scale * f));
+/** Har buyum oraliqda tushadi: n … n×1.4 (serverdagi open_case bilan bir xil). Kichik qiymatlar ko'proq chiqadi. */
+const SPREAD = 1.4;
+const scaledHi = (p: CasePrize, scale: number) => scaled(p, scale, SPREAD);
+const rollF = () => 1 + (SPREAD - 1) * Math.random() ** 3;
 
 // ---------- Keyslar ro'yxati ----------
 function CaseList() {
@@ -116,10 +120,10 @@ function CasePage({ id }: { id: string }) {
   const randomTile = useCallback((): Tile => {
     let r = Math.random();
     for (const x of odds.accs) { r -= x.chance; if (r <= 0) return { kind: "account", acc: x.a }; }
-    for (const x of odds.prizes) { r -= x.chance; if (r <= 0) return { kind: x.p.k, n: x.n, img: x.p.img, name: x.p.name, r: x.p.r }; }
+    for (const x of odds.prizes) { r -= x.chance; if (r <= 0) return { kind: x.p.k, n: scaled(x.p, info!.scale, rollF()), img: x.p.img, name: x.p.name, r: x.p.r }; }
     const last = odds.prizes[0];
     return last ? { kind: last.p.k, n: last.n, img: last.p.img, name: last.p.name, r: last.p.r } : { kind: "olmos", n: 1 };
-  }, [odds]);
+  }, [odds, info]);
   useEffect(() => { if (!spinning && odds.prizes.length) setStrip(Array.from({ length: STRIP }, randomTile)); /* eslint-disable-next-line */ }, [odds]);
 
   const open = async () => {
@@ -203,7 +207,7 @@ function CasePage({ id }: { id: string }) {
                   className={`rounded-xl border px-2 py-2.5 transition-colors ${risk === r.id ? "border-accent bg-accent/10 text-white" : "border-line text-muted hover:text-white"}`}>
                   <p className="font-black uppercase text-sm">{r.name}</p>
                   <p className="text-[10px] leading-tight mt-0.5">{r.hint}</p>
-                  <p className="text-[10px] mt-1 text-accent font-bold">eng katta: {num(scaled(top, info.scale))} {top.k}</p>
+                  <p className="text-[10px] mt-1 text-accent font-bold">eng katta: {num(scaledHi(top, info.scale))} {top.k}</p>
                 </button>
               );
             })}
@@ -305,7 +309,7 @@ function CasePage({ id }: { id: string }) {
             </>}
             <div className={`relative flex justify-center items-center ${(x.p.r ?? 0) >= 5 ? "h-36" : "h-14"}`}>{x.p.img ? <img src={x.p.img} alt="" className="max-h-full max-w-full object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,.6)]" /> : x.p.k === "jeton" ? <JetonIcon className="w-10 h-10" /> : <OlmosIcon className="w-10 h-10" />}</div>
             {x.p.name && <p className="relative text-xs font-bold mt-1 line-clamp-1">{x.p.name}</p>}
-            <p className={`relative ${x.p.name ? "text-xs font-black text-accent" : "font-black mt-1"}`}>{num(x.n)} {x.p.k}</p>
+            <p className={`relative ${x.p.name ? "text-xs font-black text-accent" : "font-black mt-1"}`}>{num(x.n)}–{num(scaledHi(x.p, info.scale))} {x.p.k}</p>
             <p className="relative text-[11px] text-muted">{x.p.r !== undefined && ITEM_TIERS[x.p.r] ? <span style={{ color: ITEM_TIERS[x.p.r].color }} className="font-bold">{ITEM_TIERS[x.p.r].name} · </span> : null}{pct(x.chance)}</p>
           </div>
         ))}
