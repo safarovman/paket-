@@ -6,8 +6,16 @@ import LiveFeed from "@/components/LiveFeed";
 import { UserProvider } from "@/components/UserProvider";
 
 export const metadata: Metadata = {
-  title: "UzzDrop — akkaunt sotish va akkaunt spin",
-  description: "O'yin akkauntlarini sotib oling, soting yoki spin qilib yuting. Standoff 2, PUBG, MLBB, Free Fire.",
+  metadataBase: new URL("https://uzzdrop.com"),
+  title: "UzzDrop — o'yin akkauntlari, keyslar va o'yinlar",
+  description: "UzzDrop — PUBG, Free Fire, Standoff 2, MLBB va CS2 akkauntlarini xavfsiz sotib oling va soting. Keys oching, Bombalar o'ynang, jeton yuting.",
+  keywords: ["uzzdrop", "akkaunt sotish", "pubg akkaunt", "free fire akkaunt", "standoff 2 akkaunt", "mlbb akkaunt", "keys ochish", "o'yin akkauntlari"],
+  openGraph: {
+    type: "website", url: "https://uzzdrop.com", siteName: "UzzDrop", locale: "uz_UZ",
+    title: "UzzDrop — o'yin akkauntlari, keyslar va o'yinlar",
+    description: "O'yin akkauntlarini xavfsiz sotib oling va soting. Keys oching va yuting.",
+  },
+  robots: { index: true, follow: true },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

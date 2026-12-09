@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /profile
+Disallow: /wallet
+Disallow: /orders
+Disallow: /auth
+
+Sitemap: https://uzzdrop.com/sitemap.xml
