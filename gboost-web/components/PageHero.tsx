@@ -14,12 +14,12 @@ export default function PageHero({ pose, tag, title, text, children, tone = "red
   const bg = tone === "gold" ? "from-[#4A2A05] via-[#22140A] to-[#0B0606]" : "from-[#5A0F12] via-[#2A0B0C] to-[#0B0606]";
   const glow = tone === "gold" ? "rgba(255,200,61,.45)" : "rgba(220,38,38,.5)";
   return (
-    <section className="relative pt-8 sm:pt-10">
-      <span aria-hidden className="ny-cap [--cap-top:2rem] sm:[--cap-top:2.5rem]" />
-      {/* Avatar — kartadan tashqariga chiqib turadi */}
-      <div className="absolute z-20 right-0 sm:right-6 bottom-0 w-[46%] sm:w-[30%] max-w-[300px] pointer-events-none animate-fade-in">
+    <section className="relative pt-8 sm:pt-14">
+      <span aria-hidden className="ny-cap [--cap-top:2rem] sm:[--cap-top:3.5rem]" />
+      {/* Avatar — kartadan tashqariga chiqib turadi, lekin boshi menyu ostiga kirmaydi (bo'limdan baland emas) */}
+      <div className="absolute z-20 right-0 sm:right-6 top-0 bottom-0 w-[46%] sm:w-[30%] max-w-[300px] flex items-end justify-end pointer-events-none animate-fade-in">
         <img src={mascotSrc(pose)} alt="" aria-hidden draggable={false}
-          className="w-full h-auto object-contain object-bottom drop-shadow-[0_18px_30px_rgba(0,0,0,.7)] select-none" />
+          className="max-h-full max-w-full w-auto h-auto object-contain object-bottom drop-shadow-[0_18px_30px_rgba(0,0,0,.7)] select-none" />
       </div>
       <div className={`relative overflow-hidden rounded-2xl border border-line bg-gradient-to-br ${bg} min-h-[150px] sm:min-h-[190px]`}>
         <div className="absolute inset-0 opacity-[.07] pointer-events-none"
