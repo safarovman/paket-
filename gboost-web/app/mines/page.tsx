@@ -22,6 +22,7 @@ function mult(bombs: number, k: number, rtp: number) {
   if (k <= 0) return 0;
   let m = rtp;
   for (let i = 0; i < k; i++) m *= (25 - i) / (25 - bombs - i);
+  m = Math.max(m, 1 + 0.01 * (k - 1)); // 1 dan kichik x yo'q (serverdagi mines_mult bilan bir xil)
   return Math.round(m * 10000) / 10000;
 }
 const fx = (m: number) => (m >= 100 ? m.toFixed(0) : m >= 10 ? m.toFixed(1) : m.toFixed(2));
