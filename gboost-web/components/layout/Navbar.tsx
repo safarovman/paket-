@@ -1,4 +1,6 @@
 "use client";
+import Garland from "@/components/Garland";
+import { NEW_YEAR } from "@/lib/uzdrop";
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -30,9 +32,13 @@ export default function Navbar() {
   return (
     <>
     <header className="sticky top-0 z-50 bg-bg/90 backdrop-blur border-b border-line">
+      {FESTIVE && <Garland />}
       <div className="wrap flex items-center h-16 gap-4">
         <Link href="/" className="flex items-center gap-2 shrink-0">
-          <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-accent to-[#DC2626] grid place-items-center font-black text-[#1B1400] text-lg rotate-[-6deg]">U</span>
+          <span className="relative">
+            <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-accent to-[#DC2626] grid place-items-center font-black text-[#1B1400] text-lg rotate-[-6deg]">U</span>
+            {FESTIVE && <SantaHat />}
+          </span>
           <span className="font-black text-xl tracking-tight">Uzz<span className="text-accent">Drop</span></span>
         </Link>
 
@@ -109,5 +115,19 @@ export default function Navbar() {
       ))}
     </nav>
     </>
+  );
+}
+
+const FESTIVE = NEW_YEAR && process.env.NEXT_PUBLIC_SITE !== "admin";
+
+/** Logoga qorbobo qalpoqchasi */
+function SantaHat() {
+  return (
+    <svg aria-hidden viewBox="0 0 40 32" className="pointer-events-none absolute -top-[15px] -left-[6px] w-8 h-7 rotate-[-18deg] drop-shadow-[0_2px_2px_rgba(0,0,0,.5)]">
+      <path d="M5 24 C 9 10, 20 2, 31 6 C 36 8, 37 14, 34 19 L 30 13 C 26 18, 18 22, 5 24 Z" fill="#E3262E" />
+      <path d="M5 24 C 9 10, 20 2, 31 6 C 26 6, 16 12, 9 22 Z" fill="#FF4D55" opacity=".55" />
+      <rect x="2" y="21" width="30" height="8" rx="4" fill="#F4F7FF" />
+      <circle cx="34" cy="20" r="4.2" fill="#F4F7FF" />
+    </svg>
   );
 }

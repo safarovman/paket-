@@ -4,6 +4,11 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import LiveFeed from "@/components/LiveFeed";
 import { UserProvider } from "@/components/UserProvider";
+import Snow from "@/components/Snow";
+import { NEW_YEAR } from "@/lib/uzdrop";
+
+// Yangi yil bezagi faqat asosiy saytda (admin panelda emas)
+const FESTIVE = NEW_YEAR && process.env.NEXT_PUBLIC_SITE !== "admin";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://uzzdrop.com"),
@@ -20,7 +25,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="uz">
+    <html lang="uz" className={FESTIVE ? "ny" : undefined}>
       <head>
         {/* Sayt o'zi qorong'i — telefon "majburiy qorong'i rejimi" ranglarni buzmasin */}
         <meta name="color-scheme" content="dark" />
@@ -30,6 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="min-h-screen flex flex-col pb-[calc(3rem+env(safe-area-inset-bottom))] md:pb-0">
         <UserProvider>
+          {FESTIVE && <Snow />}
           <LiveFeed />
           <Navbar />
           <main className="flex-1">{children}</main>

@@ -73,6 +73,9 @@ export interface Spin {
   game: string | null;
   value: number;
   created_at: string;
+  img?: string | null;
+  prize_kind?: "olmos" | "jeton" | "account" | null;
+  cost?: number | null;
 }
 
 export interface Profile { id: string; public_id: number | null; username: string | null; email?: string | null; telegram?: string | null; balance: number; jetons?: number; is_admin: boolean; }
@@ -114,6 +117,8 @@ export const telegramLink = (text: string, username?: string | null) =>
 export const accNo = (n?: number | null) => (n ? `#${n}` : "");
 
 /** Akkaunt spin hozircha o'chiq — "Tez kunda". Yoqish: NEXT_PUBLIC_SPIN=1 */
+/** Yangi yil bezagi (qor, gulchambar). Bayramdan keyin false qiling. */
+export const NEW_YEAR = true;
 export const SPIN_ENABLED = process.env.NEXT_PUBLIC_SPIN !== "0";
 /** Jeton: keysdan tushadi, akkauntga yoki olmosga almashtiriladi. 1 jeton = 1 olmoslik akkaunt qiymati (0.1 aniqlikda) */
 export const JETON_RATE = 1;
