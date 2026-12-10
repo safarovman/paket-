@@ -84,6 +84,7 @@ export default function HeroSlider({ compact = false }: { compact?: boolean }) {
   return (
     <section className={compact ? "relative pt-10 sm:pt-12" : "grid lg:grid-cols-[1fr_300px] gap-4"}>
       <div className="relative">
+      <span aria-hidden className="ny-cap" />
       {/* Ixcham banner: avatar kartadan tashqariga — boshi yuqoriga chiqib turadi */}
       {compact && (
         <div key={`pop-${s.pose}`} className="absolute z-20 right-0 sm:right-8 bottom-0 w-[60%] sm:w-[36%] sm:h-[128%] flex items-end justify-end pointer-events-none animate-fade-in">

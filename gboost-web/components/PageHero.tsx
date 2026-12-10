@@ -15,6 +15,7 @@ export default function PageHero({ pose, tag, title, text, children, tone = "red
   const glow = tone === "gold" ? "rgba(255,200,61,.45)" : "rgba(220,38,38,.5)";
   return (
     <section className="relative pt-8 sm:pt-10">
+      <span aria-hidden className="ny-cap [--cap-top:2rem] sm:[--cap-top:2.5rem]" />
       {/* Avatar — kartadan tashqariga chiqib turadi */}
       <div className="absolute z-20 right-0 sm:right-6 bottom-0 w-[46%] sm:w-[30%] max-w-[300px] pointer-events-none animate-fade-in">
         <img src={mascotSrc(pose)} alt="" aria-hidden draggable={false}
