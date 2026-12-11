@@ -29,7 +29,7 @@ const siteKb = (text: string, path = "") => ({ inline_keyboard: [[{ text, url: `
 const PANEL = "https://uzdrop-panel.ogiloyadirova.workers.dev";
 const VGAMES: [string, string][] = [["standoff2", "🔫 Standoff 2"], ["pubg", "🎯 PUBG Mobile"], ["mlbb", "🗡️ Mobile Legends"],
   ["freefire", "🔥 Free Fire"], ["cs2", "💣 CS2"], ["brawl", "⭐ Brawl Stars"], ["other", "🎮 Boshqa"]];
-const VMAX = 20 * 1024 * 1024; // Bot API getFile limiti
+const VMAX = 20 * 1024 * 1024; // Bot API getFile limiti — kattasini panel telefondan oladi
 
 const B_TOPUP = "➕ Hisob to'ldirish";
 const B_CANCEL = "⬅️ Bekor qilish";
@@ -459,10 +459,6 @@ async function onAdminCallback(q: Record<string, any>, data: string, chat: numbe
 
 // ---------- Akkaunt videosi → sotuvga (admin) ----------
 async function onAdminVideo(chat: number, v: Record<string, any>) {
-  if (Number(v.file_size ?? 0) > VMAX) {
-    return send(chat, `⚠️ Video juda katta (${Math.round(v.file_size / 1048576)} MB). Bot faqat <b>20 MB gacha</b> videoni yuklab oladi.\n` +
-      `Videoni qisqartirib yoki siqib (Telegramda "sifatni pasaytirish") qayta yuboring.`);
-  }
   const { data, error } = await sb.from("tg_video_drafts").insert({
     chat_id: chat, file_id: v.file_id, file_size: v.file_size ?? null, duration: v.duration ?? null,
   }).select("id").single();
@@ -471,7 +467,10 @@ async function onAdminVideo(chat: number, v: Record<string, any>) {
   const rows: { text: string; callback_data: string }[][] = [];
   for (let i = 0; i < VGAMES.length; i += 2) rows.push(VGAMES.slice(i, i + 2).map(([id, t]) => ({ text: t, callback_data: `a:vg:${id}` })));
   rows.push([{ text: "❌ Bekor qilish", callback_data: "a:vx" }]);
-  return send(chat, "🎬 <b>Akkaunt videosi qabul qilindi.</b>\n\n1/3 — Qaysi o'yin akkaunti?", { reply_markup: { inline_keyboard: rows } });
+  const big = Number(v.file_size ?? 0) > VMAX;
+  return send(chat, "🎬 <b>Akkaunt videosi qabul qilindi.</b>" +
+    (big ? `\n<i>Video ${Math.round(v.file_size / 1048576)} MB — siqish shart emas: panelda kadr olishda videoni telefondan tanlaysiz (avval «Galereyaga saqlash»).</i>` : "") +
+    "\n\n1/3 — Qaysi o'yin akkaunti?", { reply_markup: { inline_keyboard: rows } });
 }
 
 async function onVideoCallback(chat: number, msg: number, data: string, ack: (t?: string, a?: boolean) => Promise<unknown>) {

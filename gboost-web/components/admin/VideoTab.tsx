@@ -11,6 +11,8 @@ interface Draft { id: string; game: string | null; title: string | null; price: 
 interface Frame { t: number; score: number; sharp: number; thumb: string; sig: Float32Array; }
 
 const SAMPLES = 28;
+const TG_MAX = 20 * 1024 * 1024; // bot shu hajmgacha yuklab oladi; kattasi telefondan tanlanadi
+const LOCAL = "local";
 
 /** Videoni berilgan soniyaga o'tkazadi */
 function seek(v: HTMLVideoElement, t: number) {
@@ -69,7 +71,7 @@ export default function VideoTab({ cases, admins, me, myTelegram, busy, rpc, aft
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [cur, setCur] = useState<Draft | null>(null);
   const [src, setSrc] = useState<string | null>(null);
-  const [stage, setStage] = useState<"" | "load" | "scan" | "upload" | "form">("");
+  const [stage, setStage] = useState<"" | "load" | "pick" | "scan" | "upload" | "form">("");
   const [progress, setProgress] = useState(0);
   const [frames, setFrames] = useState<Frame[]>([]);
   const [sel, setSel] = useState<number[]>([]);
@@ -88,9 +90,12 @@ export default function VideoTab({ cases, admins, me, myTelegram, busy, rpc, aft
   const close = () => { if (src) URL.revokeObjectURL(src); setSrc(null); setCur(null); setFrames([]); setSel([]); setImages([]); setStage(""); setErr(""); };
 
   const open = async (d: Draft) => {
-    close(); setCur(d); setStage("load"); setErr("");
+    close(); setCur(d); setErr("");
+    // Katta video: Telegram bot yuklab ololmaydi → faylni telefondan tanlash (hajm cheklovi yo'q, brauzerda ishlanadi)
+    if (d.id === LOCAL || (d.file_size ?? 0) > TG_MAX) { setStage("pick"); return; }
+    setStage("load");
     const { data, error } = await supabase.functions.invoke("tg-bot", { body: { action: "video", id: d.id } });
-    if (error || !(data instanceof Blob)) { setStage(""); setErr(error ? errText(error) : "Videoni olib bo'lmadi"); return; }
+    if (error || !(data instanceof Blob)) { setStage("pick"); setErr((error ? errText(error) : "Videoni Telegramdan olib bo'lmadi") + " — videoni telefondan tanlang"); return; }
     setSrc(URL.createObjectURL(new Blob([data], { type: "video/mp4" })));
     setStage("scan");
   };
@@ -160,22 +165,34 @@ export default function VideoTab({ cases, admins, me, myTelegram, busy, rpc, aft
     load();
   };
 
+  const pickFile = (file?: File) => {
+    if (!file) return;
+    if (!file.type.startsWith("video/") && !/\.(mp4|mov|m4v|webm|mkv)$/i.test(file.name)) { setErr("Video fayl tanlang"); return; }
+    if (src) URL.revokeObjectURL(src);
+    setErr(""); setFrames([]); setSel([]);
+    setSrc(URL.createObjectURL(file)); setStage("scan");
+  };
+
   const saved = async (accountId: string) => {
-    if (cur) await supabase.from("tg_video_drafts").update({ status: "done", account_id: accountId, updated_at: new Date().toISOString() }).eq("id", cur.id);
+    if (cur && cur.id !== LOCAL) await supabase.from("tg_video_drafts").update({ status: "done", account_id: accountId, updated_at: new Date().toISOString() }).eq("id", cur.id);
     close(); load();
   };
 
   return (
     <div className="space-y-4 max-w-3xl">
       <div className="panel p-4 text-sm text-muted">
-        🎬 Akkaunt videosini Telegram botga yuboring yoki forward qiling (<b>20 MB gacha</b>). Bot o&apos;yin, sarlavha va narxni so&apos;raydi.
+        🎬 Akkaunt videosini Telegram botga yuboring yoki forward qiling — bot o&apos;yin, sarlavha va narxni so&apos;raydi.
+        Video <b>20 MB dan katta</b> bo&apos;lsa ham bo&apos;laveradi: ochganingizda videoni telefondan tanlaysiz (siqish shart emas).
         Bu yerda videodan <b>2 ta eng aniq kadr</b> avtomatik tanlanadi — xohlasangiz boshqasini belgilaysiz, keyin login/parolni kiritib joylaysiz.
       </div>
       {err && <p className="text-lose text-sm font-bold">{err}</p>}
 
       {!cur && (
         <div className="panel p-4 space-y-2">
-          <p className="label !mb-0">Tayyor videolar ({drafts.length})</p>
+          <button type="button" className="btn-accent w-full" onClick={() => open({ id: LOCAL, game: null, title: "Telefondagi video", price: null, file_size: null, duration: null, created_at: new Date().toISOString() })}>
+            📁 Telefondan video tanlash (hajm cheklanmagan)
+          </button>
+          <p className="label !mb-0 pt-2">Botdan kelgan videolar ({drafts.length})</p>
           {!drafts.length && <p className="text-sm text-muted">Hozircha yo&apos;q. Botga akkaunt videosini yuboring.</p>}
           {drafts.map(d => (
             <div key={d.id} className="flex items-center gap-3 rounded-xl border border-line p-3">
@@ -200,6 +217,17 @@ export default function VideoTab({ cases, admins, me, myTelegram, busy, rpc, aft
           </div>
           {src && <video ref={vRef} src={src} muted playsInline preload="auto" controls={stage !== "scan"} className="w-full max-h-[50vh] rounded-xl bg-black" />}
           {stage === "load" && <p className="text-sm font-bold">⏳ Video Telegramdan olinmoqda…</p>}
+          {stage === "pick" && (
+            <label className="block rounded-xl border-2 border-dashed border-accent/60 bg-accent/5 p-5 text-center cursor-pointer">
+              <input type="file" accept="video/*" className="hidden" onChange={e => pickFile(e.target.files?.[0])} />
+              <span className="block text-3xl">📁</span>
+              <b className="block mt-1">Videoni telefondan tanlang</b>
+              <span className="block text-xs text-muted mt-1">
+                {cur.id === LOCAL ? "Istalgan hajmdagi video." : "Video 20 MB dan katta — bot yuklab ololmaydi."} Video hech qayerga yuklanmaydi:
+                kadrlar shu brauzerda olinadi, saytga faqat 2 ta rasm chiqadi. Telegramdagi videoni avval «Galereyaga saqlash» qiling.
+              </span>
+            </label>
+          )}
           {stage === "scan" && <p className="text-sm font-bold">🔍 Kadrlar tahlil qilinmoqda… {progress}%</p>}
           {!!frames.length && stage !== "form" && (
             <>
@@ -225,7 +253,7 @@ export default function VideoTab({ cases, admins, me, myTelegram, busy, rpc, aft
 
       {cur && stage === "form" && (
         <AddAccountTab key={cur.id} cases={cases} admins={admins} me={me} myTelegram={myTelegram} busy={busy} rpc={rpc} after={after}
-          initial={{ game: cur.game ?? undefined, title: cur.title ?? "", price: cur.price ? String(cur.price) : "", images }}
+          initial={{ game: cur.game ?? undefined, title: cur.id === LOCAL ? "" : cur.title ?? "", price: cur.price ? String(cur.price) : "", images }}
           onSaved={saved} />
       )}
     </div>
