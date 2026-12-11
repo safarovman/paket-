@@ -17,20 +17,16 @@ const MODES: { id: Mode; t: string; d: string }[] = [
 const empty = { game: GAMES[0].id, title: "", description: "", rank: "", level: "", price: "", payout: "", case_id: "", login: "", password: "", extra: "", sellerId: "" };
 type Seller = UserInfo & { id: string };
 
-export default function AddAccountTab({ cases, admins, me, myTelegram, busy, after, fixedCase, initial, onSaved }: {
+export default function AddAccountTab({ cases, admins, me, myTelegram, busy, after, fixedCase }: {
   cases: Case[]; admins: AdminOpt[]; me: string; myTelegram: string | null; busy: boolean; rpc: Rpc; fixedCase?: string;
-  /** Telegram videodan kelgan qoralama: o'yin, sarlavha, narx, kadrlar */
-  initial?: { game?: string; title?: string; description?: string; price?: string; images?: string[] };
-  onSaved?: (accountId: string) => void | Promise<void>;
   after: (ok: boolean, text: string) => Promise<void>;
 }) {
   const [mode, setMode] = useState<Mode>(fixedCase ? "site" : "market");
   const [adminId, setAdminId] = useState(me);
   const [saving, setSaving] = useState(false);
   const [created, setCreated] = useState<{ no: number | null; title: string; admin: AdminOpt | undefined } | null>(null);
-  const [f, setF] = useState({ ...empty, case_id: fixedCase ?? "", game: cases.find(c => c.id === fixedCase)?.game ?? initial?.game ?? empty.game,
-    title: initial?.title ?? "", description: initial?.description ?? "", price: initial?.price ?? "" });
-  const [images, setImages] = useState<string[]>(initial?.images ?? []);
+  const [f, setF] = useState({ ...empty, case_id: fixedCase ?? "", game: cases.find(c => c.id === fixedCase)?.game ?? empty.game });
+  const [images, setImages] = useState<string[]>([]);
   const [frame, setFrame] = useState("none");
   const [bindings, setBindings] = useState<Record<string, number>>({});
   const [origin, setOrigin] = useState("");
@@ -93,7 +89,6 @@ export default function AddAccountTab({ cases, admins, me, myTelegram, busy, aft
     setCreated({ no: (row as { public_no: number | null } | null)?.public_no ?? null, title: f.title.trim(), admin: admins.find(a => a.id === adminId) });
     setSaving(false);
     setF({ ...empty, game: f.game, case_id: fixedCase ?? "" }); setImages([]); setSeller(null); setFrame("none"); setBindings({}); setOrigin("");
-    if (onSaved) await onSaved(id);
     await after(!assignErr, (mode === "quick" ? "Akkaunt joylandi, sotuvchiga pul tushdi" : "Akkaunt saytga joylandi") + assignErr);
   };
 

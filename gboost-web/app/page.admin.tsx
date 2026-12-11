@@ -19,11 +19,10 @@ import ActivityTab from "@/components/admin/ActivityTab";
 import UserHistory from "@/components/admin/UserHistory";
 import BansTab from "@/components/admin/BansTab";
 import OrdersTab from "@/components/admin/OrdersTab";
-import VideoTab from "@/components/admin/VideoTab";
 import Link from "next/link";
 import ReceiptButton from "@/components/admin/ReceiptButton";
 
-type Tab = "orders" | "code" | "activity" | "stats" | "deposits" | "withdrawals" | "add" | "video" | "listed" | "auctions" | "cases" | "mines" | "users" | "bans" | "settings";
+type Tab = "orders" | "code" | "activity" | "stats" | "deposits" | "withdrawals" | "add" | "listed" | "auctions" | "cases" | "mines" | "users" | "bans" | "settings";
 const TABS: { id: Tab; label: string }[] = [
   { id: "orders",      label: "📥 Arizalar" },
   { id: "code",        label: "🔑 Kod" },
@@ -31,7 +30,6 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "stats",       label: "📊 Statistika" },
   { id: "deposits",    label: "💳 To'ldirish" },
   { id: "add",         label: "➕ Akkaunt joylash" },
-  { id: "video",       label: "🎬 Videodan" },
   { id: "listed",      label: "📦 Saytdagi" },
   { id: "auctions",    label: "🔨 Auksion" },
   { id: "cases",       label: "Keyslar" },
@@ -47,12 +45,6 @@ interface Withdrawal { id: string; user_id: string; amount: number; card: string
 export default function AdminPage() {
   const { user, profile, loading } = useUser();
   const [tab, setTab] = useState<Tab>("orders");
-  // Botdagi "Kadrlarni ko'rish" havolasi: /?video=<id>
-  const [videoId, setVideoId] = useState<string | null>(null);
-  useEffect(() => {
-    const v = new URLSearchParams(window.location.search).get("video");
-    if (v && /^[0-9a-f-]{36}$/i.test(v)) { setVideoId(v); setTab("video"); }
-  }, []);
   const [ordersCount, setOrdersCount] = useState(0);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -270,7 +262,6 @@ export default function AdminPage() {
       )}
 
       {tab === "add" && <AddAccountTab cases={cases} admins={adminOpts} me={profile.id} myTelegram={profile.telegram ?? null} busy={busy} rpc={rpc} after={after} />}
-      {tab === "video" && <VideoTab cases={cases} admins={adminOpts} me={profile.id} myTelegram={profile.telegram ?? null} busy={busy} rpc={rpc} after={after} openId={videoId} />}
       {tab === "listed" && <ListedTab accounts={listed} cases={cases} users={byId} admins={adminOpts} adminById={adminById} me={profile.id} busy={busy} rpc={rpc} />}
       {tab === "auctions" && <AuctionsTab />}
       {tab === "cases" && <CasesTab cases={cases} pool={pool} busy={busy} onSave={args => rpc("admin_save_case", args, "Keys saqlandi")} onSettings={args => rpc("admin_case_settings", args, "Sovrinlar saqlandi")} onGoal={args => rpc("admin_case_goal", args, "Maqsad saqlandi")} onRefresh={load}
