@@ -20,7 +20,7 @@ type Seller = UserInfo & { id: string };
 export default function AddAccountTab({ cases, admins, me, myTelegram, busy, after, fixedCase, initial, onSaved }: {
   cases: Case[]; admins: AdminOpt[]; me: string; myTelegram: string | null; busy: boolean; rpc: Rpc; fixedCase?: string;
   /** Telegram videodan kelgan qoralama: o'yin, sarlavha, narx, kadrlar */
-  initial?: { game?: string; title?: string; price?: string; images?: string[] };
+  initial?: { game?: string; title?: string; description?: string; price?: string; images?: string[] };
   onSaved?: (accountId: string) => void | Promise<void>;
   after: (ok: boolean, text: string) => Promise<void>;
 }) {
@@ -29,7 +29,7 @@ export default function AddAccountTab({ cases, admins, me, myTelegram, busy, aft
   const [saving, setSaving] = useState(false);
   const [created, setCreated] = useState<{ no: number | null; title: string; admin: AdminOpt | undefined } | null>(null);
   const [f, setF] = useState({ ...empty, case_id: fixedCase ?? "", game: cases.find(c => c.id === fixedCase)?.game ?? initial?.game ?? empty.game,
-    title: initial?.title ?? "", price: initial?.price ?? "" });
+    title: initial?.title ?? "", description: initial?.description ?? "", price: initial?.price ?? "" });
   const [images, setImages] = useState<string[]>(initial?.images ?? []);
   const [frame, setFrame] = useState("none");
   const [bindings, setBindings] = useState<Record<string, number>>({});

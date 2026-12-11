@@ -34,6 +34,8 @@ const VMAX = 20 * 1024 * 1024; // Bot API getFile limiti — kattasini panel tel
 const B_TOPUP = "➕ Hisob to'ldirish";
 const B_CANCEL = "⬅️ Bekor qilish";
 const B_CODE = "🔑 Kod yuborish";
+const B_ACC = "📦 Akkaunt yuklash";   // faqat adminlarga ko'rinadi
+const B_NEXT = "➡️ Davom etish";
 
 const sb = createClient(URL_, SERVICE, { auth: { persistSession: false } });
 const CORS = {
@@ -63,6 +65,8 @@ const send = (chat_id: number | string, text: string, extra: Record<string, unkn
   tg("sendMessage", { chat_id, text, parse_mode: "HTML", disable_web_page_preview: true, ...extra });
 
 const mainKb = { keyboard: [[{ text: B_TOPUP }], [{ text: B_CODE }]], resize_keyboard: true, is_persistent: true };
+const adminKb = { keyboard: [[{ text: B_TOPUP }], [{ text: B_CODE }], [{ text: B_ACC }]], resize_keyboard: true, is_persistent: true };
+const accKb = { keyboard: [[{ text: B_NEXT }], [{ text: B_CANCEL }]], resize_keyboard: true, is_persistent: true };
 const idsKb = (ids: number[]) => ({
   keyboard: [...ids.slice(0, 5).map((i) => [{ text: String(i) }]), [{ text: B_CANCEL }]],
   resize_keyboard: true, one_time_keyboard: true,
@@ -97,10 +101,12 @@ async function setSess(chat: number, patch: Partial<Sess>) {
 // ---------- Foydalanuvchi oqimi ----------
 async function welcome(chat: number) {
   await setSess(chat, { step: "idle" });
+  const adm = await isAdmin(chat);
   return send(chat,
     "👋 <b>UzzDrop</b> botiga xush kelibsiz!\n\n" +
     `<b>${B_TOPUP}</b> — saytdagi hisobingizni olmos bilan to'ldirish.\n` +
-    `<b>${B_CODE}</b> — sotib olgan akkauntingizning maxfiy kodini yuborib, login/parolni olish.`, { reply_markup: mainKb })
+    `<b>${B_CODE}</b> — sotib olgan akkauntingizning maxfiy kodini yuborib, login/parolni olish.` +
+    (adm ? `\n<b>${B_ACC}</b> — (admin) video/rasm yuborib akkauntni saytga qo'yish.` : ""), { reply_markup: adm ? adminKb : mainKb })
     .then(() => send(chat, "🌐 Saytimiz: <b>uzzdrop.com</b>", { reply_markup: siteKb("🌐 Saytni ochish") }));
 }
 
@@ -328,14 +334,15 @@ async function onMessage(m: Record<string, any>) {
   const s0 = await getSess(chat);
   // Admin akkaunt videosini yubordi/forward qildi → sotuvga qoralama
   const vid = m.video ?? (String(m.document?.mime_type ?? "").startsWith("video/") ? m.document : null);
-  if (vid?.file_id && s0.step !== "adm_bc" && await isAdmin(chat)) return onAdminVideo(chat, vid);
+  if (vid?.file_id && s0.step !== "adm_bc" && await isAdmin(chat)) return onAdminVideo(chat, s0, vid);
+  if (text === B_ACC && await isAdmin(chat)) return startAcc(chat);
   // Admin qadamlari (karta, admin qo'shish, eslatma) — oddiy oqimdan oldin
   if (s0.step.startsWith("adm_") && await isAdmin(chat)) {
     if (text === "/cancel" || text === B_CANCEL) {
       const v = (s0.draft as Record<string, any> | null)?.vid;
       if (v) await sb.from("tg_video_drafts").update({ status: "cancelled", updated_at: new Date().toISOString() }).eq("id", v).eq("status", "collecting");
       await setSess(chat, { step: "idle", draft: null });
-      if (v) return send(chat, "❌ Video qoralamasi bekor qilindi.", { reply_markup: mainKb });
+      if (v) return send(chat, "❌ Akkaunt qoralamasi bekor qilindi.", { reply_markup: adminKb });
       return adminMenu(chat);
     }
     return onAdminStep(chat, s0, m, text);
@@ -382,11 +389,13 @@ async function adminMenu(chat: number, editMsg?: number) {
     `⏳ Tasdiq kutayotgan cheklar: <b>${st.pending ?? 0}</b>\n` +
     `📝 Tasdiqlangan, balansi to'ldirilmagan: <b>${st.uncredited ?? 0}</b>` +
     (owner ? "" : `\n\n<i>Siz admin sifatida cheklarni tasdiqlaysiz. Karta va adminlarni asosiy admin boshqaradi.</i>`);
+  const acc = [{ text: B_ACC, callback_data: "a:acc" }];
   const kb = { inline_keyboard: owner ? [
+    acc,
     [{ text: "💳 Karta", callback_data: "a:card" }, { text: "👮 Adminlar", callback_data: "a:admins" }],
     [{ text: "📢 Eslatma yuborish", callback_data: "a:bc" }],
     [{ text: "🔄 Yangilash", callback_data: "a:menu" }],
-  ] : [[{ text: "🔄 Yangilash", callback_data: "a:menu" }]] };
+  ] : [acc, [{ text: "🔄 Yangilash", callback_data: "a:menu" }]] };
   if (editMsg) return tg("editMessageText", { chat_id: chat, message_id: editMsg, text, parse_mode: "HTML", reply_markup: kb });
   return send(chat, text, { reply_markup: kb });
 }
@@ -397,6 +406,7 @@ async function onAdminCallback(q: Record<string, any>, data: string, chat: numbe
   const owner = isOwner(chat);
   if (data === "a:menu") { await ack(); await setSess(chat, { step: "idle", draft: null }); return adminMenu(chat, msg); }
   if (data.startsWith("a:vg:") || data === "a:vx") return onVideoCallback(chat, msg, data, ack);
+  if (data === "a:acc") { await ack(); return startAcc(chat); }
   if (!owner) return ack("Faqat asosiy admin", true);
 
   if (data === "a:card") {
@@ -458,19 +468,51 @@ async function onAdminCallback(q: Record<string, any>, data: string, chat: numbe
 }
 
 // ---------- Akkaunt videosi → sotuvga (admin) ----------
-async function onAdminVideo(chat: number, v: Record<string, any>) {
-  const { data, error } = await sb.from("tg_video_drafts").insert({
-    chat_id: chat, file_id: v.file_id, file_size: v.file_size ?? null, duration: v.duration ?? null,
-  }).select("id").single();
-  if (error || !data) return send(chat, "⚠️ Videoni saqlab bo'lmadi, qayta urinib ko'ring.");
-  await setSess(chat, { step: "adm_vid_game", draft: { vid: data.id } });
+// 📦 Akkaunt yuklash: video va/yoki rasmlar → o'yin → matn (uzun bo'lsa sarlavha o'zi tuziladi) → narx → admin panel
+async function startAcc(chat: number) {
+  const { data, error } = await sb.from("tg_video_drafts").insert({ chat_id: chat }).select("id").single();
+  if (error || !data) return send(chat, "⚠️ Qoralama ochilmadi, qayta urinib ko'ring.");
+  await setSess(chat, { step: "adm_acc_media", draft: { vid: data.id } });
+  return send(chat,
+    `📦 <b>Akkaunt yuklash</b>\n\nAkkaunt <b>videosini</b> va/yoki <b>rasmlarini</b> yuboring (forward ham bo'ladi, rasmlar 8 tagacha, albom ham mumkin).\n` +
+    `Videodan 2 ta eng aniq kadr o'zi olinadi.\n\nTugagach <b>${B_NEXT}</b> ni bosing.`, { reply_markup: accKb });
+}
+
+async function onAdminVideo(chat: number, s0: Sess, v: Record<string, any>) {
+  const big = Number(v.file_size ?? 0) > VMAX;
+  const patch = { file_id: v.file_id, file_size: v.file_size ?? null, duration: v.duration ?? null, updated_at: new Date().toISOString() };
+  let id = s0.step === "adm_acc_media" ? (s0.draft as Record<string, any> | null)?.vid as string | undefined : undefined;
+  if (id) await sb.from("tg_video_drafts").update(patch).eq("id", id);
+  else {
+    const { data, error } = await sb.from("tg_video_drafts").insert({ chat_id: chat, ...patch }).select("id").single();
+    if (error || !data) return send(chat, "⚠️ Videoni saqlab bo'lmadi, qayta urinib ko'ring.");
+    id = data.id as string;
+    await setSess(chat, { step: "adm_acc_media", draft: { vid: id } });
+  }
+  return send(chat, "🎬 <b>Video qabul qilindi.</b>" +
+    (big ? `\n<i>Video ${Math.round(v.file_size / 1048576)} MB — siqish shart emas: panelda videoni telefondan tanlaysiz (avval «Galereyaga saqlash»).</i>` : "") +
+    `\n\nRasmlar ham qo'shishingiz mumkin. Tayyor bo'lsa — <b>${B_NEXT}</b>.`, { reply_markup: accKb });
+}
+
+async function askGame(chat: number, vid: string) {
+  await setSess(chat, { step: "adm_vid_game", draft: { vid } });
   const rows: { text: string; callback_data: string }[][] = [];
   for (let i = 0; i < VGAMES.length; i += 2) rows.push(VGAMES.slice(i, i + 2).map(([id, t]) => ({ text: t, callback_data: `a:vg:${id}` })));
   rows.push([{ text: "❌ Bekor qilish", callback_data: "a:vx" }]);
-  const big = Number(v.file_size ?? 0) > VMAX;
-  return send(chat, "🎬 <b>Akkaunt videosi qabul qilindi.</b>" +
-    (big ? `\n<i>Video ${Math.round(v.file_size / 1048576)} MB — siqish shart emas: panelda kadr olishda videoni telefondan tanlaysiz (avval «Galereyaga saqlash»).</i>` : "") +
-    "\n\n1/3 — Qaysi o'yin akkaunti?", { reply_markup: { inline_keyboard: rows } });
+  await send(chat, "👌", { reply_markup: cancelKb });
+  return send(chat, "1/3 — Qaysi o'yin akkaunti?", { reply_markup: { inline_keyboard: rows } });
+}
+
+// Uzun matndan qisqa sarlavha: emojilarsiz birinchi mazmunli qator, 90 belgigacha
+function mkTitle(raw: string): string {
+  const clean = (l: string) => l.replace(/[\p{Extended_Pictographic}\uFE0F\u200D\u20E3]/gu, " ")
+    .replace(/\s+/g, " ").replace(/^[\s\-–—•·|:*#.,]+/, "").replace(/[\s|:,;\-–—]+$/, "").trim();
+  const lines = raw.split(/\r?\n/).map((r) => ({ r: r.trim(), c: clean(r) })).filter((x) => x.c.length >= 3);
+  // "QO'SHIMCHA:" kabi bo'lim nomlari sarlavha bo'lmaydi
+  const line = (lines.find((x) => !/:$/.test(x.r)) ?? lines[0])?.c ?? clean(raw);
+  if (line.length <= 90) return line;
+  const cut = line.slice(0, 90);
+  return (cut.lastIndexOf(" ") > 40 ? cut.slice(0, cut.lastIndexOf(" ")) : cut).replace(/[\s|,;:\-]+$/, "") + "…";
 }
 
 async function onVideoCallback(chat: number, msg: number, data: string, ack: (t?: string, a?: boolean) => Promise<unknown>) {
@@ -481,40 +523,63 @@ async function onVideoCallback(chat: number, msg: number, data: string, ack: (t?
     await ack("Bekor qilindi");
     await sb.from("tg_video_drafts").update({ status: "cancelled", updated_at: new Date().toISOString() }).eq("id", vid);
     await setSess(chat, { step: "idle", draft: null });
-    return tg("editMessageText", { chat_id: chat, message_id: msg, text: "❌ Video qoralamasi bekor qilindi." });
+    await tg("editMessageText", { chat_id: chat, message_id: msg, text: "❌ Akkaunt qoralamasi bekor qilindi." });
+    return send(chat, "Menyu:", { reply_markup: adminKb });
   }
   const g = VGAMES.find(([id]) => id === data.slice(5));
   if (!g) return ack();
   await ack();
   await sb.from("tg_video_drafts").update({ game: g[0], updated_at: new Date().toISOString() }).eq("id", vid);
   await setSess(chat, { step: "adm_vid_title", draft: { vid } });
-  await tg("editMessageText", { chat_id: chat, message_id: msg, parse_mode: "HTML", text: `🎬 Akkaunt videosi\n🎮 O'yin: <b>${esc(g[1])}</b>` });
-  return send(chat, "2/3 — Akkaunt <b>sarlavhasini</b> yozing (masalan: <i>45 lvl, 12 ta skin, AWM Dragon</i>)…", { reply_markup: cancelKb });
+  await tg("editMessageText", { chat_id: chat, message_id: msg, parse_mode: "HTML", text: `📦 Akkaunt\n🎮 O'yin: <b>${esc(g[1])}</b>` });
+  return send(chat, "2/3 — Akkaunt haqida <b>matnni</b> yuboring.\n\n<i>Qisqa bo'lsa — sarlavha bo'ladi. Uzun ro'yxat bo'lsa ham bo'laveradi: sarlavhani o'zim tuzaman, to'liq matn tavsifga tushadi.</i>", { reply_markup: cancelKb });
 }
 
 async function onAdminStep(chat: number, s: Sess, m: Record<string, any>, text: string) {
   const vid = (s.draft as Record<string, any> | null)?.vid as string | undefined;
+  if (s.step === "adm_acc_media" && vid) {
+    if (m.photo?.length) {
+      const { data: n } = await sb.rpc("bot_vdraft_add_photo", { p_id: vid, p_file: m.photo[m.photo.length - 1].file_id });
+      if (n === 1) return send(chat, `🖼 Rasm qabul qilindi. Yana yuborishingiz mumkin (8 tagacha). Tayyor bo'lsa — <b>${B_NEXT}</b>.`, { reply_markup: accKb });
+      if (n === 8) return send(chat, `ℹ️ 8 ta rasm — maksimum. <b>${B_NEXT}</b> ni bosing.`, { reply_markup: accKb });
+      return;
+    }
+    if (text === B_NEXT) {
+      const { data: d } = await sb.from("tg_video_drafts").select("file_id,photos").eq("id", vid).maybeSingle();
+      if (!d?.file_id && !(d?.photos ?? []).length) return send(chat, "❗ Avval akkaunt videosi yoki rasmini yuboring.", { reply_markup: accKb });
+      return askGame(chat, vid);
+    }
+    return send(chat, `📎 Video yoki rasm yuboring, keyin <b>${B_NEXT}</b>.`, { reply_markup: accKb });
+  }
   if (s.step === "adm_vid_game") return send(chat, "☝️ Yuqoridagi tugmalardan o'yinni tanlang yoki <b>⬅️ Bekor qilish</b>.");
   if (s.step === "adm_vid_title" && vid) {
-    const t = text.replace(/\s+/g, " ").trim();
-    if (t.length < 2 || t.length > 120) return send(chat, "❗ Sarlavha 2–120 belgi bo'lsin. Qaytadan yozing…");
-    await sb.from("tg_video_drafts").update({ title: t, updated_at: new Date().toISOString() }).eq("id", vid);
+    const raw = String(m.text ?? m.caption ?? "").trim();
+    if (raw.length < 2) return send(chat, "❗ Akkaunt haqida matn yozing…");
+    const one = raw.replace(/\s+/g, " ");
+    const long = one.length > 120 || /\n/.test(raw);
+    const title = long ? mkTitle(raw) : one;
+    const description = long ? raw.slice(0, 3000) : null;
+    await sb.from("tg_video_drafts").update({ title, description, updated_at: new Date().toISOString() }).eq("id", vid);
     await setSess(chat, { step: "adm_vid_price", draft: { vid } });
-    return send(chat, `3/3 — Sotuv <b>narxini olmosda</b> yozing (1 olmos = ${RATE} so'm).\nMasalan: <code>120</code>`);
+    return send(chat, `📝 Sarlavha: <b>${esc(title)}</b>` + (description ? `\n📄 To'liq matn tavsifga qo'yildi.` : "") +
+      `\n<i>(Panelda o'zgartirsa bo'ladi)</i>\n\n3/3 — Sotuv <b>narxini olmosda</b> yozing (1 olmos = ${RATE} so'm).\nMasalan: <code>120</code>`);
   }
   if (s.step === "adm_vid_price" && vid) {
     const n = Number(text.replace(/[\s,]/g, ""));
     if (!Number.isFinite(n) || n < 1 || n > 10_000_000) return send(chat, "❗ Narxni faqat raqam bilan yozing (masalan 120)…");
     const price = Math.round(n);
     const { data: d } = await sb.from("tg_video_drafts")
-      .update({ price, status: "ready", updated_at: new Date().toISOString() }).eq("id", vid).select("game,title").single();
+      .update({ price, status: "ready", updated_at: new Date().toISOString() }).eq("id", vid).select("game,title,file_id,photos").single();
     await setSess(chat, { step: "idle", draft: null });
     const g = VGAMES.find(([id]) => id === d?.game)?.[1] ?? "—";
-    await send(chat, "✅ Qoralama tayyor.", { reply_markup: mainKb });
+    const np = (d?.photos ?? []).length;
+    await send(chat, "✅ Qoralama tayyor.", { reply_markup: adminKb });
     return send(chat,
-      `🎬 <b>${esc(d?.title)}</b>\n🎮 ${esc(g)}\n💎 ${grp(price)} olmos (~${grp(price * RATE)} so'm)\n\n` +
-      `Admin panelda videodan <b>2 ta eng aniq kadr</b> avtomatik tanlanadi. Login/parolni kiritib, "Saytga joylash"ni bosasiz.`,
-      { reply_markup: { inline_keyboard: [[{ text: "🖼 Kadrlarni ko'rish va joylash", url: `${PANEL}/?video=${vid}` }]] } });
+      `📦 <b>${esc(d?.title)}</b>\n🎮 ${esc(g)}\n💎 ${grp(price)} olmos (~${grp(price * RATE)} so'm)\n` +
+      `${d?.file_id ? "🎬 video" : ""}${d?.file_id && np ? " + " : ""}${np ? `🖼 ${np} ta rasm` : ""}\n\n` +
+      (d?.file_id ? `Panelda videodan <b>2 ta eng aniq kadr</b> o'zi tanlanadi. ` : "") +
+      `Login/parolni kiritib, "Saytga joylash"ni bosasiz.`,
+      { reply_markup: { inline_keyboard: [[{ text: "🖼 Ko'rish va saytga joylash", url: `${PANEL}/?video=${vid}` }]] } });
   }
   if (s.step === "adm_card") {
     const c = text.replace(/\D/g, "");
@@ -619,10 +684,11 @@ async function receipt(id: string) {
   return new Response(r.body, { headers: { ...CORS, "Content-Type": type, "Cache-Control": "private, no-store" } });
 }
 
-async function video(id: string) {
-  const { data } = await sb.from("tg_video_drafts").select("file_id").eq("id", id).maybeSingle();
-  if (!data?.file_id) return json({ error: "Video topilmadi" }, 404);
-  const f = await tg("getFile", { file_id: data.file_id });
+async function video(id: string, photo?: number) {
+  const { data } = await sb.from("tg_video_drafts").select("file_id,photos").eq("id", id).maybeSingle();
+  const fileId = photo === undefined ? data?.file_id : (data?.photos as string[] | undefined)?.[photo];
+  if (!fileId) return json({ error: photo === undefined ? "Video topilmadi" : "Rasm topilmadi" }, 404);
+  const f = await tg("getFile", { file_id: fileId });
   if (!f?.ok) return json({ error: "Videoni Telegramdan olib bo'lmadi (20 MB dan katta bo'lishi mumkin)" }, 404);
   const r = await fetch(`https://api.telegram.org/file/bot${TOKEN}/${f.result.file_path}`);
   if (!r.ok) return json({ error: "Videoni yuklab bo'lmadi" }, 502);
@@ -660,10 +726,11 @@ Deno.serve(async (req) => {
     return setup();
   }
   // 4) Saytdagi admin: botni ulash / chekni ko'rish
-  if (body?.action === "setup" || body?.action === "receipt" || body?.action === "video") {
+  if (body?.action === "setup" || body?.action === "receipt" || body?.action === "video" || body?.action === "photo") {
     if (!(await requireAdmin(req))) return json({ error: "Faqat admin" }, 403);
     if (body.action === "setup") return setup();
-    if (typeof body.id === "string" && /^[0-9a-f-]{36}$/i.test(body.id)) return body.action === "video" ? video(body.id) : receipt(body.id);
+    if (typeof body.id === "string" && /^[0-9a-f-]{36}$/i.test(body.id)) return body.action === "video" ? video(body.id)
+      : body.action === "photo" ? video(body.id, Math.max(0, Math.min(7, Number(body.i) || 0))) : receipt(body.id);
   }
   return json({ error: "noma'lum so'rov" }, 400);
 });
