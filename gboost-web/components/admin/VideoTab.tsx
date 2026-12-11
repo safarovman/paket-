@@ -7,7 +7,8 @@ import { uploadImage } from "@/lib/upload";
 import AddAccountTab from "./AddAccountTab";
 import type { AdminOpt, Rpc } from "./shared";
 
-interface Draft { id: string; game: string | null; title: string | null; price: number | null; file_size: number | null; duration: number | null; created_at: string; }
+interface Draft { id: string; game: string | null; title: string | null; price: number | null; file_size: number | null; duration: number | null; created_at: string;
+  file_id?: string | null; description?: string | null; photos?: string[] | null; }
 interface Frame { t: number; score: number; sharp: number; thumb: string; sig: Float32Array; }
 
 const SAMPLES = 28;
@@ -81,7 +82,7 @@ export default function VideoTab({ cases, admins, me, myTelegram, busy, rpc, aft
   const opened = useRef(false);
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from("tg_video_drafts").select("id,game,title,price,file_size,duration,created_at")
+    const { data } = await supabase.from("tg_video_drafts").select("id,game,title,price,file_size,duration,created_at,file_id,description,photos")
       .eq("status", "ready").order("created_at", { ascending: false }).limit(50);
     setDrafts((data ?? []) as Draft[]);
     return (data ?? []) as Draft[];
@@ -89,8 +90,27 @@ export default function VideoTab({ cases, admins, me, myTelegram, busy, rpc, aft
 
   const close = () => { if (src) URL.revokeObjectURL(src); setSrc(null); setCur(null); setFrames([]); setSel([]); setImages([]); setStage(""); setErr(""); };
 
+  /** Botga yuborilgan rasmlarni Telegramdan olib, saytga yuklaydi */
+  const uploadPhotos = async (d: Draft, max: number) => {
+    const urls: string[] = [];
+    const n = Math.min(d.photos?.length ?? 0, max);
+    for (let i = 0; i < n; i++) {
+      const { data, error } = await supabase.functions.invoke("tg-bot", { body: { action: "photo", id: d.id, i } });
+      if (error || !(data instanceof Blob)) throw new Error(error ? errText(error) : `${i + 1}-rasmni Telegramdan olib bo'lmadi`);
+      urls.push(await uploadImage(new File([data], `rasm-${i + 1}.jpg`, { type: "image/jpeg" })));
+    }
+    return urls;
+  };
+
   const open = async (d: Draft) => {
     close(); setCur(d); setErr("");
+    // Faqat rasmlar (video yo'q) → darhol yuklab, formaga
+    if (d.id !== LOCAL && !d.file_id) {
+      setStage("upload");
+      try { setImages(await uploadPhotos(d, 8)); setStage("form"); }
+      catch (e: any) { setErr(e?.message || "Rasmlarni yuklab bo'lmadi"); setStage(""); }
+      return;
+    }
     // Katta video: Telegram bot yuklab ololmaydi → faylni telefondan tanlash (hajm cheklovi yo'q, brauzerda ishlanadi)
     if (d.id === LOCAL || (d.file_size ?? 0) > TG_MAX) { setStage("pick"); return; }
     setStage("load");
@@ -142,7 +162,8 @@ export default function VideoTab({ cases, admins, me, myTelegram, busy, rpc, aft
 
   const uploadFrames = async () => {
     const v = vRef.current;
-    if (!v || !sel.length) return;
+    const nPhotos = cur?.photos?.length ?? 0;
+    if (!v || (!sel.length && !nPhotos)) return;
     setStage("upload"); setErr("");
     try {
       const c = document.createElement("canvas");
@@ -154,6 +175,7 @@ export default function VideoTab({ cases, admins, me, myTelegram, busy, rpc, aft
         const blob = await new Promise<Blob>((ok, bad) => c.toBlob(b => b ? ok(b) : bad(new Error("Kadrni saqlab bo'lmadi")), "image/jpeg", 0.92));
         urls.push(await uploadImage(new File([blob], `kadr-${Math.round(t * 10)}.jpg`, { type: "image/jpeg" })));
       }
+      if (cur && nPhotos) urls.push(...await uploadPhotos(cur, 8 - urls.length));
       setImages(urls); setStage("form");
     } catch (e: any) { setErr(errText(e) || "Kadrlarni yuklab bo'lmadi"); setStage(""); }
   };
@@ -196,7 +218,7 @@ export default function VideoTab({ cases, admins, me, myTelegram, busy, rpc, aft
           {!drafts.length && <p className="text-sm text-muted">Hozircha yo&apos;q. Botga akkaunt videosini yuboring.</p>}
           {drafts.map(d => (
             <div key={d.id} className="flex items-center gap-3 rounded-xl border border-line p-3">
-              <span className="text-xl">{game(d.game).icon}</span>
+              <span className="text-xl">{d.file_id ? "🎬" : "🖼"}{game(d.game).icon}</span>
               <div className="flex-1 min-w-0">
                 <p className="font-bold truncate">{d.title}</p>
                 <p className="text-xs text-muted">{game(d.game).name} • {d.price ? som(d.price) : "—"} • {new Date(d.created_at).toLocaleString("uz-UZ")}</p>
@@ -217,6 +239,7 @@ export default function VideoTab({ cases, admins, me, myTelegram, busy, rpc, aft
           </div>
           {src && <video ref={vRef} src={src} muted playsInline preload="auto" controls={stage !== "scan"} className="w-full max-h-[50vh] rounded-xl bg-black" />}
           {stage === "load" && <p className="text-sm font-bold">⏳ Video Telegramdan olinmoqda…</p>}
+          {stage === "upload" && !frames.length && <p className="text-sm font-bold">⏳ Rasmlar Telegramdan olinib, saytga yuklanmoqda…</p>}
           {stage === "pick" && (
             <label className="block rounded-xl border-2 border-dashed border-accent/60 bg-accent/5 p-5 text-center cursor-pointer">
               <input type="file" accept="video/*" className="hidden" onChange={e => pickFile(e.target.files?.[0])} />
@@ -231,7 +254,8 @@ export default function VideoTab({ cases, admins, me, myTelegram, busy, rpc, aft
           {stage === "scan" && <p className="text-sm font-bold">🔍 Kadrlar tahlil qilinmoqda… {progress}%</p>}
           {!!frames.length && stage !== "form" && (
             <>
-              <p className="text-xs text-muted">Belgilangan kadrlar ({sel.length}) rasm bo&apos;ladi. Boshqasini bosib tanlang (8 tagacha).</p>
+              <p className="text-xs text-muted">Belgilangan kadrlar ({sel.length}) rasm bo&apos;ladi. Boshqasini bosib tanlang (8 tagacha).
+                {cur.photos?.length ? <b className="text-accent"> + botdan {cur.photos.length} ta rasm qo&apos;shiladi.</b> : null}</p>
               <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
                 {[...frames].sort((a, b) => b.score - a.score).slice(0, 12).map(f => (
                   <button key={f.t} type="button" onClick={() => toggle(f.t)}
@@ -243,8 +267,8 @@ export default function VideoTab({ cases, admins, me, myTelegram, busy, rpc, aft
                   </button>
                 ))}
               </div>
-              <button className="btn-accent w-full" disabled={!sel.length || stage === "upload"} onClick={uploadFrames}>
-                {stage === "upload" ? "Yuklanmoqda…" : `✅ ${sel.length} ta kadr bilan davom etish`}
+              <button className="btn-accent w-full" disabled={(!sel.length && !cur.photos?.length) || stage === "upload"} onClick={uploadFrames}>
+                {stage === "upload" ? "Yuklanmoqda…" : `✅ ${sel.length} ta kadr${cur.photos?.length ? ` + ${cur.photos.length} ta rasm` : ""} bilan davom etish`}
               </button>
             </>
           )}
@@ -253,7 +277,7 @@ export default function VideoTab({ cases, admins, me, myTelegram, busy, rpc, aft
 
       {cur && stage === "form" && (
         <AddAccountTab key={cur.id} cases={cases} admins={admins} me={me} myTelegram={myTelegram} busy={busy} rpc={rpc} after={after}
-          initial={{ game: cur.game ?? undefined, title: cur.id === LOCAL ? "" : cur.title ?? "", price: cur.price ? String(cur.price) : "", images }}
+          initial={{ game: cur.game ?? undefined, title: cur.id === LOCAL ? "" : cur.title ?? "", description: cur.description ?? "", price: cur.price ? String(cur.price) : "", images }}
           onSaved={saved} />
       )}
     </div>
